@@ -15,15 +15,22 @@ jobs:
   # CDK Deploy (Lambda + AppSync)
   deploy-infrastructure:
     runs-on: ubuntu-latest
+    # id-token: write は OIDC で AWS のロールを引き受けるのに必要。
+    permissions:
+      id-token: write
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6
 
+      # 長期のアクセスキーは使わない。OIDC_ROLE_ARN（auditive-github-oidc）は
+      # このリポジトリの production ブランチからしか引き受けられず、権限は
+      # CDK の bootstrap ロール（cdk-hnb659fds-*）を引き受けることと、
+      # 下の describe-stacks / Cognito の admin 操作だけ。
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@ececac1a45f3b08a01d2dd070d28d111c5fe6722 # v4
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: ${{ secrets.OIDC_ROLE_ARN }}
           aws-region: ${{ secrets.AWS_REGION }}
 
       - name: Set up Python
@@ -39,11 +46,10 @@ jobs:
           source .venv/bin/activate
           pip install --only-binary :all: --require-hashes -r requirements.txt # hash-locked lockfile (regenerate with: pip-compile --generate-hashes requirements.in)
 
-      - name: CDK Bootstrap
-        run: |
-          cd cdk
-          source .venv/bin/activate
-          cdk bootstrap --no-previous-parameters
+      # CDK の bootstrap はここでは実行しない。IAM ロールや S3 バケットを作るので
+      # CI のロールに強い権限が要ってしまう。手元の管理者権限で1回だけ実行する:
+      #   cdk bootstrap aws://<ACCOUNT_ID>/ap-northeast-1
+      # CDK を上げて新しい bootstrap が必要と言われたときも、手元でやり直すこと。
 
       - name: CDK Deploy (all stacks)
         env:
