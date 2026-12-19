@@ -67,14 +67,13 @@ The following secrets are required for CI/CD pipeline:
 
 | Secret                  | Description                                  |
 | ----------------------- | -------------------------------------------- |
-| `AWS_ACCESS_KEY_ID`     | AWS access key for deployment                |
-| `AWS_SECRET_ACCESS_KEY` | AWS secret access key                        |
+| `OIDC_ROLE_ARN`         | IAM role assumed via GitHub OIDC (no access keys) |
 | `AWS_REGION`            | AWS region (e.g., `ap-northeast-1`)          |
 | `ADMIN_PASSWORD`        | Password for admin page access               |
 | `CONTACT_FORM_EMAIL`    | Email address for contact form notifications |
 | `ZOHO_APP_PASSWORD`     | Zoho SMTP app password                       |
 
-> **Note:** AWS resources (AppSync, DynamoDB, Cognito, Lambda, etc.) are automatically provisioned via CloudFormation/SAM when the CI/CD pipeline runs.
+> **Note:** AWS resources (API Gateway, DynamoDB, Cognito, Lambda, etc.) are provisioned with CDK when the CI/CD pipeline runs. The account must be bootstrapped once by hand beforehand (`cdk bootstrap aws://<ACCOUNT_ID>/ap-northeast-1`); CI does not bootstrap, so its role only needs to assume the CDK bootstrap roles.
 
 ## 🎨 Creating Content
 
