@@ -5,8 +5,9 @@ import remarkGfm from "remark-gfm";
 import { updateContent, SlugRejectedError } from "@/api/Content";
 import { Content } from "@/types";
 import { slugError, slugify } from "@/lib/pagePath";
-import { markdownComponents, checkForH1 } from "../shared/markdownComponents";
+import { markdownComponents } from "../shared/markdownComponents";
 import SlugField from "../shared/SlugField";
+import ContentTextarea from "../shared/ContentTextarea";
 
 interface EditContentProps {
   content: Content;
@@ -26,13 +27,6 @@ const EditContent: React.FC<EditContentProps> = ({
   const [slugServerError, setSlugServerError] = useState<string | null>(null);
   const [preview, setPreview] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [showWarning, setShowWarning] = useState(false);
-
-  const handleContentChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const newContent = e.target.value;
-    setContentText(newContent);
-    setShowWarning(checkForH1(newContent));
-  };
 
   const handleSlugChange = (newSlug: string) => {
     setSlug(newSlug);
@@ -139,21 +133,7 @@ const EditContent: React.FC<EditContentProps> = ({
             onChange={handleSlugChange}
             serverError={slugServerError}
           />
-          <div className="relative">
-            <textarea
-              value={contentText}
-              onChange={handleContentChange}
-              placeholder="Content (Markdown supported)"
-              className="p-2 bg-gray-800 text-white rounded min-h-[400px] font-mono w-full"
-              required
-            />
-            {showWarning && (
-              <div className="absolute top-0 right-0 bg-red-500 text-white px-3 py-1 rounded m-2 text-sm">
-                Please use the title field for main headings instead of # or
-                &lt;h1&gt;
-              </div>
-            )}
-          </div>
+          <ContentTextarea value={contentText} onChange={setContentText} />
           <div className="flex gap-4">
             <button
               onClick={handleSubmit}

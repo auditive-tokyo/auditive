@@ -99,6 +99,25 @@ export const getAdminContent = async (id: string): Promise<Content> => {
   return (await res.json()) as Content;
 };
 
+/** 貼った URL のページのタイトル・説明・画像（OGP）。ブログカードを作るときに使う。 */
+export interface LinkPreview {
+  url: string;
+  title: string;
+  description: string;
+  image: string;
+  siteName: string;
+}
+
+export const fetchLinkPreview = async (url: string): Promise<LinkPreview> => {
+  const headers = await requireAuthHeaders();
+  const res = await fetch(
+    `${BASE_URL}/admin/link-preview?url=${encodeURIComponent(url)}`,
+    { headers },
+  );
+  if (!res.ok) throw new Error(`Failed to fetch link preview: ${res.status}`);
+  return (await res.json()) as LinkPreview;
+};
+
 export const getAdminContents = async (): Promise<Content[]> => {
   const headers = await requireAuthHeaders();
   const res = await fetch(`${BASE_URL}/admin/contents`, { headers });

@@ -2,6 +2,12 @@ import os
 import re
 import json
 import uuid
+import socket
+import ipaddress
+import http.client
+import urllib.request
+from html.parser import HTMLParser
+from urllib.parse import urljoin, urlsplit
 import boto3
 from botocore.config import Config
 from datetime import datetime, timezone
@@ -295,6 +301,165 @@ def handle_update_site_config(body):
     return make_response(200, item)
 
 
+# ── リンクのプレビュー（ブログカード用の OGP） ───────────────────────────────
+# エディタで URL を貼ってブログカードにするとき、相手のページのタイトル・説明・
+# 画像を取る。ブラウザからは CORS で読めないのでここで取る。
+# 取った値は markdown の ```linkcard ブロックに書き込まれ、閲覧時には取りに行かない。
+#
+# 任意の URL を Lambda から読みに行くので、内部のアドレス（127.0.0.1 の
+# Lambda Runtime API、169.254.x.x、プライベート IP など）には繋がない。
+# リダイレクト先も1回ごとに同じ確認をする。
+PREVIEW_TIMEOUT_SECONDS = 5
+PREVIEW_MAX_BYTES = 512 * 1024
+PREVIEW_MAX_REDIRECTS = 3
+PREVIEW_USER_AGENT = 'Mozilla/5.0 (compatible; AuditiveLinkPreview/1.0)'
+PREVIEW_TEXT_MAX = 300
+
+
+class _PreviewBlocked(Exception):
+    """プレビューを取りに行ってはいけない URL。"""
+
+
+def _check_preview_url(url):
+    """http(s) の既定ポートで、公開アドレスに解決されるホストだけを通す。"""
+    parts = urlsplit(url)
+    if parts.scheme not in ('http', 'https') or not parts.hostname:
+        raise _PreviewBlocked('URL must be http or https')
+    if parts.username or parts.password:
+        raise _PreviewBlocked('URL must not contain credentials')
+    try:
+        port = parts.port
+    except ValueError as exc:
+        raise _PreviewBlocked('Invalid port') from exc
+    if port not in (None, 80, 443):
+        raise _PreviewBlocked('Only the default ports are allowed')
+    try:
+        infos = socket.getaddrinfo(parts.hostname, None)
+    except socket.gaierror as exc:
+        raise _PreviewBlocked('Host not found') from exc
+    for info in infos:
+        if not ipaddress.ip_address(info[4][0]).is_global:
+            raise _PreviewBlocked('Host resolves to a non-public address')
+
+
+class _CheckedRedirectHandler(urllib.request.HTTPRedirectHandler):
+    max_redirections = PREVIEW_MAX_REDIRECTS
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _check_preview_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_preview_opener = urllib.request.build_opener(_CheckedRedirectHandler)
+
+
+class _MetaParser(HTMLParser):
+    """<head> の <title> と <meta> を集める。<body> に入ったら読むのをやめる。"""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.meta = {}
+        self.title = ''
+        self._in_title = False
+        self.done = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag == 'body':
+            self.done = True
+        elif tag == 'title':
+            self._in_title = True
+        elif tag == 'meta':
+            a = dict(attrs)
+            key = (a.get('property') or a.get('name') or '').strip().lower()
+            if key and a.get('content') and key not in self.meta:
+                self.meta[key] = a['content']
+
+    def handle_endtag(self, tag):
+        if tag == 'title':
+            self._in_title = False
+        elif tag == 'head':
+            self.done = True
+
+    def handle_data(self, data):
+        if self._in_title:
+            self.title += data
+
+
+def _decode_html(raw, content_type):
+    """Content-Type か <meta charset> の文字コードで読む。わからなければ UTF-8。"""
+    match = re.search(r'charset=["\']?([\w-]+)', content_type or '', re.I)
+    if not match:
+        match = re.search(rb'<meta[^>]+charset=["\']?([\w-]+)', raw[:4096], re.I)
+    charset = match.group(1) if match else 'utf-8'
+    if isinstance(charset, bytes):
+        charset = charset.decode('ascii', 'ignore')
+    try:
+        return raw.decode(charset, errors='replace')
+    except LookupError:
+        return raw.decode('utf-8', errors='replace')
+
+
+def _clean_text(value):
+    """改行や連続する空白を1つにまとめ、長すぎれば切る。"""
+    text = re.sub(r'\s+', ' ', value or '').strip()
+    if len(text) > PREVIEW_TEXT_MAX:
+        text = text[:PREVIEW_TEXT_MAX - 1] + '…'
+    return text
+
+
+def _fetch_link_preview(url):
+    _check_preview_url(url)
+    request = urllib.request.Request(url, headers={
+        'User-Agent': PREVIEW_USER_AGENT,
+        'Accept': 'text/html,application/xhtml+xml',
+    })
+    with _preview_opener.open(request, timeout=PREVIEW_TIMEOUT_SECONDS) as res:
+        final_url = res.geturl()
+        content_type = res.headers.get('Content-Type', '')
+        if 'html' not in content_type.lower():
+            return {'url': url, 'title': '', 'description': '', 'image': '', 'siteName': ''}
+        raw = res.read(PREVIEW_MAX_BYTES)
+
+    parser = _MetaParser()
+    try:
+        parser.feed(_decode_html(raw, content_type))
+    except Exception as exc:  # 壊れた HTML でも、そこまでに読めた分は使う
+        print(f"HTML parse stopped: {exc}")
+    meta = parser.meta
+
+    image = meta.get('og:image') or meta.get('twitter:image') or ''
+    if image:
+        image = urljoin(final_url, image.strip())
+        if urlsplit(image).scheme not in ('http', 'https'):
+            image = ''
+
+    return {
+        'url': url,
+        'title': _clean_text(meta.get('og:title') or meta.get('twitter:title') or parser.title),
+        'description': _clean_text(
+            meta.get('og:description') or meta.get('twitter:description') or meta.get('description')
+        ),
+        'image': image,
+        'siteName': _clean_text(meta.get('og:site_name')),
+    }
+
+
+def handle_link_preview(event):
+    params = event.get('queryStringParameters') or {}
+    url = (params.get('url') or '').strip()
+    if not url:
+        return make_response(400, {'message': 'url is required'})
+    try:
+        return make_response(200, _fetch_link_preview(url))
+    except _PreviewBlocked as exc:
+        return make_response(400, {'message': str(exc)})
+    except (OSError, http.client.HTTPException) as exc:
+        # 相手のサイトが読めないのはよくあること（URLError・タイムアウトも OSError）。
+        # フロントは URL だけのカードにする
+        print(f"Link preview failed for {url}: {exc}")
+        return make_response(502, {'message': 'Could not fetch the page'})
+
+
 def _route_content_item(http_method, content_id, body):
     if http_method == 'GET':
         return handle_get_content(content_id)
@@ -332,5 +497,8 @@ def lambda_handler(event, context):
 
     if resource == '/admin/site-config' and http_method == 'PUT':
         return handle_update_site_config(body)
+
+    if resource == '/admin/link-preview' and http_method == 'GET':
+        return handle_link_preview(event)
 
     return make_response(404, {'message': 'Not Found'})
