@@ -11,6 +11,22 @@ interface ContentTextareaProps {
 /** 貼ったものが URL だけかどうか（前後の空白は無視）。 */
 const URL_ONLY = /^https?:\/\/\S+$/;
 
+/** コードブロックの開き・閉じの行（``` か ~~~）。 */
+const FENCE_LINE = /^ {0,3}(`{3,}|~{3,})/;
+
+/**
+ * 位置 pos がコードブロック（```linkcard や ```mermaid も含む）の中か。
+ * 中で貼った URL をカードにすると、ブロックが入れ子になって崩れる。
+ */
+const isInsideCodeBlock = (text: string, pos: number): boolean =>
+  text
+    .slice(0, pos)
+    .split("\n")
+    .slice(0, -1) // 今の行はまだ途中なので数えない
+    .filter((line) => FENCE_LINE.test(line)).length %
+    2 ===
+  1;
+
 interface PastedUrl {
   url: string;
   /** 貼った位置。あとで本文が変わっていたら、URL を探し直す */
@@ -41,12 +57,13 @@ const ContentTextarea: React.FC<ContentTextareaProps> = ({
     const raw = e.clipboardData.getData("text/plain");
     const url = raw.trim();
     setNotice(null);
-    if (!URL_ONLY.test(url)) {
+    const { selectionStart } = e.currentTarget;
+    if (!URL_ONLY.test(url) || isInsideCodeBlock(value, selectionStart)) {
       setPasted(null);
       return;
     }
     // 貼り付け自体は止めない（URL がそのまま入る）。入る位置だけ覚えておく
-    setPasted({ url, start: e.currentTarget.selectionStart + raw.indexOf(url) });
+    setPasted({ url, start: selectionStart + raw.indexOf(url) });
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
