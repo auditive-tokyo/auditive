@@ -8,6 +8,7 @@ import {
 } from "@/api/Content";
 import { getAllContents } from "@/api/public";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
+import { parentMenuChildren, slugify } from "@/lib/pagePath";
 import { MenuItem } from "../types";
 
 // 親メニューかどうかを検証するヘルパー関数
@@ -69,42 +70,31 @@ export const useMenuItems = (isAuthenticated: boolean, isAuthLoading: boolean = 
           ? await getAdminContents()
           : await getAllContents();
 
-        const dynamicMenuPages = await Promise.all(
-          contents
-            .filter(
-              (content) =>
-                content.status === "PUBLISHED" ||
-                (isAuthenticated && content.status === "DRAFT"),
-            )
-            .map(async (content) => {
-              // コンテンツが親メニューかどうかを判定
-              let isParent = false;
-              let children: string[] = [];
+        const dynamicMenuPages: MenuItem[] = contents
+          .filter(
+            (content) =>
+              content.status === "PUBLISHED" ||
+              (isAuthenticated && content.status === "DRAFT"),
+          )
+          .map((content) => {
+            // 親メニューかどうか。公開一覧は本文を持たないので、
+            // 一覧の isParentMenu / children を読む（管理用の一覧は本文の JSON）
+            const parentChildren = parentMenuChildren(content);
+            const isParent = parentChildren !== null;
+            const children = parentChildren ?? [];
 
-              try {
-                // コンテンツからJSON情報を解析
-                const contentData = JSON.parse(content.content || "{}");
-                isParent = contentData.isParentMenu === true;
-                if (isParent && Array.isArray(contentData.children)) {
-                  children = contentData.children;
-                }
-              } catch {
-                // JSONのパースに失敗した場合は通常のコンテンツとして扱う
-              }
-
-              return {
-                name: content.id,
-                label:
-                  content.status === "DRAFT"
-                    ? `${content.title} (Draft)`
-                    : content.title,
-                isDynamic: true,
-                isDraft: content.status === "DRAFT",
-                isParent: isParent,
-                children: children.length > 0 ? children : undefined,
-              };
-            }),
-        );
+            return {
+              name: content.id,
+              label:
+                content.status === "DRAFT"
+                  ? `${content.title} (Draft)`
+                  : content.title,
+              isDynamic: true,
+              isDraft: content.status === "DRAFT",
+              isParent: isParent,
+              children: children.length > 0 ? children : undefined,
+            };
+          });
 
         setDynamicPages(dynamicMenuPages);
       } catch (error) {
@@ -239,14 +229,21 @@ export const useMenuItems = (isAuthenticated: boolean, isAuthLoading: boolean = 
       });
 
       // DBに保存 - 個別の引数として渡す
-      await createContent(
+      // slug は名前から作る。子ページの URL が `?p=<この slug>/<子の slug>` になる。
+      // 英数字の無い名前（日本語など）は slug 無しになり、子の URL に親の区切りが付かない
+      const created = await createContent(
         title, // 第1引数: title
         contentBody, // 第2引数: content (JSONとして親メニュー情報を格納)
         "published", // 第3引数: status
+        slugify(title) || undefined,
       );
 
-      // ローカルの状態を更新
-      setDynamicPages((prevPages) => [...prevPages, menuItem]);
+      // ローカルの状態を更新。ID はサーバーが振ったものを使う
+      // （呼び出し側が渡す name は仮の値で、そのままだと子ページを足すときに見つからない）
+      setDynamicPages((prevPages) => [
+        ...prevPages,
+        { ...menuItem, name: created.id },
+      ]);
 
       return true;
     } catch (error) {

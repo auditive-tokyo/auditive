@@ -2,9 +2,11 @@ import React, { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
 import remarkGfm from "remark-gfm";
-import { updateContent } from "@/api/Content";
+import { updateContent, SlugRejectedError } from "@/api/Content";
 import { Content } from "@/types";
+import { slugError, slugify } from "@/lib/pagePath";
 import { markdownComponents, checkForH1 } from "../shared/markdownComponents";
+import SlugField from "../shared/SlugField";
 
 interface EditContentProps {
   content: Content;
@@ -19,6 +21,9 @@ const EditContent: React.FC<EditContentProps> = ({
 }) => {
   const [title, setTitle] = useState(content.title);
   const [contentText, setContentText] = useState(content.content || "");
+  // slug がまだ無いページは、タイトルから作った候補を入れておく（空にすれば付けずに保存できる）
+  const [slug, setSlug] = useState(content.slug ?? slugify(content.title));
+  const [slugServerError, setSlugServerError] = useState<string | null>(null);
   const [preview, setPreview] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [showWarning, setShowWarning] = useState(false);
@@ -29,7 +34,17 @@ const EditContent: React.FC<EditContentProps> = ({
     setShowWarning(checkForH1(newContent));
   };
 
+  const handleSlugChange = (newSlug: string) => {
+    setSlug(newSlug);
+    setSlugServerError(null);
+  };
+
   const handleSubmit = async () => {
+    // 形の誤りは入力欄に出ているので、送らずに止める
+    if (slugError(slug)) {
+      setPreview(false);
+      return;
+    }
     setIsLoading(true);
     try {
       // 現在のステータスを維持
@@ -39,11 +54,18 @@ const EditContent: React.FC<EditContentProps> = ({
         contentText,
         status,
         title,
+        slug,
       );
       onComplete(updatedContent);
     } catch (error) {
-      console.error("Error updating content:", error);
-      alert("Failed to update content");
+      if (error instanceof SlugRejectedError) {
+        // プレビュー中なら入力欄に戻して、slug の欄に理由を出す
+        setSlugServerError(error.message);
+        setPreview(false);
+      } else {
+        console.error("Error updating content:", error);
+        alert("Failed to update content");
+      }
     } finally {
       setIsLoading(false);
     }
@@ -111,6 +133,11 @@ const EditContent: React.FC<EditContentProps> = ({
             placeholder="Page Title"
             className="p-2 bg-gray-800 text-white rounded"
             required
+          />
+          <SlugField
+            value={slug}
+            onChange={handleSlugChange}
+            serverError={slugServerError}
           />
           <div className="relative">
             <textarea

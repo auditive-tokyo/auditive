@@ -5,6 +5,7 @@ import remarkGfm from "remark-gfm";
 import { useCreateContent } from "./hooks/useCreateContent";
 import { ActionButtons } from "./components/ActionButtons";
 import { markdownComponents, checkForH1 } from "../shared/markdownComponents";
+import SlugField from "../shared/SlugField";
 
 const CreateContent: React.FC = () => {
   const [preview, setPreview] = useState(false);
@@ -12,9 +13,12 @@ const CreateContent: React.FC = () => {
   const {
     title,
     content,
+    slug,
+    slugServerError,
     isLoading,
     setTitle,
     setContent,
+    setSlug,
     handleSubmit,
   } = useCreateContent();
 
@@ -60,6 +64,11 @@ const CreateContent: React.FC = () => {
             placeholder="Page Title"
             className="p-2 bg-gray-800 text-white rounded"
             required
+          />
+          <SlugField
+            value={slug}
+            onChange={setSlug}
+            serverError={slugServerError}
           />
           <div className="relative">
             <textarea
