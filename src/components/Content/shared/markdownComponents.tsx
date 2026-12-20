@@ -1,10 +1,33 @@
 import React, { Suspense, lazy } from "react";
+import LinkCard from "./LinkCard";
+import { LINK_CARD_LANGUAGE, parseLinkCard } from "./linkCardFormat";
 
 // mermaid(600KB+)を初期バンドルから除外して遅延ロード
 const MermaidBlock = lazy(() => import("./MermaidBlock"));
 
+/** ページ内の見出しへのリンクやメール・電話は、今のタブのまま開く。 */
+const opensInSameTab = (href?: string): boolean =>
+  !href || href.startsWith("#") || /^(mailto|tel):/i.test(href);
+
 // ReactMarkdown用の共通コンポーネント定義
 export const markdownComponents = {
+  // リンクは新しいタブで開く（markdown の [text](url)、URL の自動リンク、<a> タグのどれでも）
+  a: ({
+    node: _node,
+    href,
+    children,
+    ...props
+  }: React.ComponentPropsWithoutRef<"a"> & { node?: unknown }) =>
+    opensInSameTab(href) ? (
+      <a href={href} {...props}>
+        {children}
+      </a>
+    ) : (
+      <a href={href} {...props} target="_blank" rel="noopener noreferrer">
+        {children}
+      </a>
+    ),
+
   // divやiframeなどのHTMLをそのまま扱えるようにする
   p: ({ children }: { children?: React.ReactNode }) => {
     if (
@@ -20,7 +43,7 @@ export const markdownComponents = {
     return <p>{children}</p>;
   },
 
-  // <pre>レベルでmermaidをインターセプト → <pre>ラッパーなしで直接MermaidBlockを返す
+  // <pre>レベルでmermaidとブログカードをインターセプト → <pre>ラッパーなしで直接返す
   pre: ({ children }: { children?: React.ReactNode }) => {
     const child = React.Children.toArray(children)[0];
     if (React.isValidElement(child)) {
@@ -28,10 +51,15 @@ export const markdownComponents = {
         className?: string;
         children?: unknown;
       };
+      const source = Array.isArray(code)
+        ? (code as unknown[]).join("")
+        : String(code ?? "");
+      if (className === `language-${LINK_CARD_LANGUAGE}`) {
+        const card = parseLinkCard(source);
+        if (card) return <LinkCard data={card} />;
+      }
       if (className === "language-mermaid") {
-        const chart = Array.isArray(code)
-          ? (code as unknown[]).join("")
-          : String(code ?? "");
+        const chart = source;
         if (chart.trim())
           return (
             <Suspense fallback={<div />}>

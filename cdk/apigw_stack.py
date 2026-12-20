@@ -236,6 +236,16 @@ class ApiGwStack(Stack):
             authorization_type=apigw.AuthorizationType.COGNITO,
         )
 
+        # /admin/link-preview ─── GET → Lambda content_crud
+        # エディタのブログカード用に、貼った URL の OGP を取る（?url=...）
+        admin_link_preview = admin_resource.add_resource("link-preview")
+        admin_link_preview.add_method(
+            "GET",
+            crud_integration,
+            authorizer=authorizer,
+            authorization_type=apigw.AuthorizationType.COGNITO,
+        )
+
         # ── Outputs ───────────────────────────────────────────────────────────
         CfnOutput(
             self, "ApiEndpoint",

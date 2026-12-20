@@ -4,12 +4,12 @@ import rehypeRaw from "rehype-raw";
 import remarkGfm from "remark-gfm";
 import { useCreateContent } from "./hooks/useCreateContent";
 import { ActionButtons } from "./components/ActionButtons";
-import { markdownComponents, checkForH1 } from "../shared/markdownComponents";
+import { markdownComponents } from "../shared/markdownComponents";
 import SlugField from "../shared/SlugField";
+import ContentTextarea from "../shared/ContentTextarea";
 
 const CreateContent: React.FC = () => {
   const [preview, setPreview] = useState(false);
-  const [showWarning, setShowWarning] = useState(false);
   const {
     title,
     content,
@@ -23,12 +23,6 @@ const CreateContent: React.FC = () => {
   } = useCreateContent();
 
   const isEditMode = !preview;
-
-  const handleContentChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const newContent = e.target.value;
-    setContent(newContent);
-    setShowWarning(checkForH1(newContent));
-  };
 
   return (
     <div className="content-wrapper">
@@ -70,21 +64,7 @@ const CreateContent: React.FC = () => {
             onChange={setSlug}
             serverError={slugServerError}
           />
-          <div className="relative">
-            <textarea
-              value={content}
-              onChange={handleContentChange}
-              placeholder="Content (Markdown supported)"
-              className="p-2 bg-gray-800 text-white rounded min-h-[400px] font-mono w-full"
-              required
-            />
-            {showWarning && (
-              <div className="absolute top-0 right-0 bg-red-500 text-white px-3 py-1 rounded m-2 text-sm">
-                Please use the title field for main headings instead of # or
-                &lt;h1&gt;
-              </div>
-            )}
-          </div>
+          <ContentTextarea value={content} onChange={setContent} />
           <ActionButtons isLoading={isLoading} onSubmit={handleSubmit} />
         </form>
       ) : (
