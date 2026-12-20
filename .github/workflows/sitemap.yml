@@ -1,0 +1,65 @@
+name: Update sitemap
+
+# ページの追加・編集・削除は管理画面から API に保存するだけで本番に出て、デプロイは走らない。
+# なので毎日サイトマップを作り直し、gh-pages の sitemap.xml が変わっていれば commit する。
+# デプロイ（deploy.yml）でも同じスクリプトで作っている。
+on:
+  schedule:
+    - cron: "0 18 * * *" # 毎日 03:00 JST
+  workflow_dispatch:
+
+permissions:
+  contents: write # gh-pages に push する
+
+# deploy.yml の build-and-deploy も gh-pages に push するので、同時に走らせない
+concurrency:
+  group: gh-pages
+  cancel-in-progress: false
+
+jobs:
+  update-sitemap:
+    runs-on: ubuntu-latest
+    steps:
+      # スクリプトは本番に出ているもの（production）を使う
+      - name: Checkout production
+        uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6
+        with:
+          ref: production
+          persist-credentials: false
+
+      - name: Checkout gh-pages
+        uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6
+        with:
+          ref: gh-pages
+          path: site
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+
+      # API の URL はリポジトリの変数 API_BASE_URL（公開の API なので secret ではない）。
+      # CDK の出力 ApiEndpoint と同じ値。API を作り直したら変数も直すこと
+      - name: Generate sitemap
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+        run: |
+          if [ -z "$API_BASE_URL" ]; then
+            echo "::error::Repository variable API_BASE_URL is not set"
+            exit 1
+          fi
+          node scripts/generate-sitemap.ts "$API_BASE_URL" site/sitemap.xml
+
+      - name: Commit if changed
+        working-directory: site
+        run: |
+          if [ -z "$(git status --porcelain -- sitemap.xml)" ]; then
+            echo "Sitemap is up to date"
+            exit 0
+          fi
+          git diff -- sitemap.xml || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add sitemap.xml
+          git commit -m "Update sitemap"
+          git push
