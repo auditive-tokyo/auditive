@@ -11,6 +11,8 @@ from aws_cdk import (
 )
 from constructs import Construct
 
+from resource_names import CONTENT_BUCKET_NAME
+
 
 class LambdaStack(Stack):
     def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
@@ -101,7 +103,7 @@ class LambdaStack(Stack):
             environment={
                 "CONTENT_TABLE": "auditive-content-table",
                 "SITE_CONFIG_TABLE": "auditive-site-config",
-                "CONTENT_BUCKET": "auditive-content-md",
+                "CONTENT_BUCKET": CONTENT_BUCKET_NAME,
             },
         )
 
@@ -117,7 +119,7 @@ class LambdaStack(Stack):
 
         # Grant S3 access (bucket is defined in ApiGwStack)
         content_bucket_ref = s3.Bucket.from_bucket_name(
-            self, "ContentBucketRef", "auditive-content-md"
+            self, "ContentBucketRef", CONTENT_BUCKET_NAME
         )
         content_bucket_ref.grant_read_write(content_crud_fn)
 

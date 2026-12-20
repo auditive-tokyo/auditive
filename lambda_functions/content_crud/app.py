@@ -13,7 +13,7 @@ ACCOUNT_ID = boto3.client('sts', config=_BOTO_CONFIG).get_caller_identity()['Acc
 
 CONTENT_TABLE = os.environ.get('CONTENT_TABLE', 'auditive-content-table')
 SITE_CONFIG_TABLE = os.environ.get('SITE_CONFIG_TABLE', 'auditive-site-config')
-S3_BUCKET = os.environ.get('CONTENT_BUCKET', 'auditive-content-md')
+S3_BUCKET = os.environ.get('CONTENT_BUCKET', 'auditive-content-bucket')
 CONTENT_TYPE_JSON = 'application/json'
 
 ALLOWED_ORIGINS = [
