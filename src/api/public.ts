@@ -24,6 +24,7 @@ export const getContent = async (id: string): Promise<Content> => {
     status: meta?.status ?? "PUBLISHED",
     createdAt: meta?.createdAt,
     updatedAt: meta?.updatedAt,
+    slug: meta?.slug,
   };
 };
 

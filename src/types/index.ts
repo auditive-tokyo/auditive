@@ -5,6 +5,10 @@ export interface Content {
   status?: 'DRAFT' | 'PUBLISHED';
   createdAt?: string;
   updatedAt?: string;
+  slug?: string; // URL（?p=）に使う。規則は src/lib/pagePath.ts
+  // 公開一覧（contents-list.json）にだけ載る。本文を持たない一覧で親メニューを見分けるため
+  isParentMenu?: boolean;
+  children?: string[];
 }
 
 export interface SiteConfig {

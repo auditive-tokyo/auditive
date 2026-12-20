@@ -8,26 +8,38 @@ import PrivateRoute from "./auth/PrivateRoute";
 import Login from "./components/Content/Login/Login";
 import CyberCursor from "./components/CyberCursor/CyberCursor";
 import { useSiteSettings } from "./hooks/useSiteSettings";
-import { getAllContents } from "./api/public";
+import { usePageIndex } from "./hooks/usePageIndex";
+import {
+  pagePath,
+  pageUrl,
+  readPageParam,
+  resolvePagePath,
+} from "./lib/pagePath";
 
 const SECRET_LOGIN_HASH = "#fxxking-login";
 
 const STATIC_MENUS = new Set(VALID_MENU_OPTIONS.filter((m) => m !== "login"));
 
+const currentUrl = () =>
+  globalThis.location.pathname + globalThis.location.search;
+
 const AppContent: React.FC = () => {
   const { isAuthenticated, isAuthLoading } = useAuth();
   const { defaultPageId, isLoading } = useSiteSettings();
+  const pageIndex = usePageIndex(isAuthenticated, isAuthLoading);
   const [selectedMenu, setSelectedMenu] = useState<string | null>(null);
+  // URL の `?p=` の値。メニューで選び直すまでは、これが表示するページを決める
+  // （ページの特定には索引が要るので、読み込みが終わるまで保留になる）
+  const [urlPath, setUrlPath] = useState<string | null>(readPageParam);
   const [showSecretLogin, setShowSecretLogin] = useState(false);
-  // 非認証かつdynamic IDの場合のみ、公開一覧で検証した結果を保持
-  const [asyncValidatedId, setAsyncValidatedId] = useState<string | null>(null);
 
   // ハッシュ変更を監視
   useEffect(() => {
     const checkHash = () => {
       if (globalThis.location.hash === SECRET_LOGIN_HASH) {
         setShowSecretLogin(true);
-        globalThis.history.replaceState(null, "", globalThis.location.pathname);
+        // ハッシュだけ消す（`?p=` は残す）
+        globalThis.history.replaceState(null, "", currentUrl());
       }
     };
     checkHash();
@@ -35,38 +47,74 @@ const AppContent: React.FC = () => {
     return () => globalThis.removeEventListener("hashchange", checkHash);
   }, []);
 
-  // 非認証かつdynamic IDの場合のみ公開一覧を取得して検証（非同期のみ）
+  // ブラウザの戻る・進むで URL が変わったら、その `?p=` のページに切り替える
   useEffect(() => {
-    if (isAuthLoading || !defaultPageId) return;
-    if (isAuthenticated || STATIC_MENUS.has(defaultPageId)) return;
+    const handlePopState = () => {
+      setSelectedMenu(null);
+      setUrlPath(readPageParam());
+      setShowSecretLogin(false);
+    };
+    globalThis.addEventListener("popstate", handlePopState);
+    return () => globalThis.removeEventListener("popstate", handlePopState);
+  }, []);
 
-    getAllContents()
-      .then((contents) => {
-        const publishedIds = new Set(contents.map((c) => c.id));
-        setAsyncValidatedId(
-          publishedIds.has(defaultPageId) ? defaultPageId : "contact",
-        );
-      })
-      .catch(() => setAsyncValidatedId("contact"));
-  }, [defaultPageId, isAuthenticated, isAuthLoading]);
+  // `?p=` が指すページ。undefined は索引の読み込み待ち、null は見つからない
+  const urlPage: string | null | undefined = (() => {
+    if (!urlPath) return null;
+    const found = resolvePagePath(urlPath, pageIndex);
+    if (found) return found;
+    return pageIndex ? null : undefined;
+  })();
 
-  // defaultPageIdの検証（同期ケースはレンダー時に直接計算）
+  // `?p=` を正しい URL に書き換える。親メニューを組み替えたあとの古いリンクや、
+  // ID で開いたページは今の `親/slug` に、見つからなければ `?p=` を外す。
+  // 履歴は増やさない（戻るで同じページに戻るだけになるため）
+  useEffect(() => {
+    if (!urlPath || urlPage === undefined) return;
+    const canonical = pageUrl(urlPage ? pagePath(urlPage, pageIndex) : null);
+    if (canonical !== currentUrl()) {
+      globalThis.history.replaceState(null, "", canonical);
+    }
+  }, [urlPath, urlPage, pageIndex]);
+
+  // defaultPageIdの検証。ログインしていなければ、公開されているページか確かめる
   const validatedDefaultPageId = (() => {
     if (isAuthLoading || !defaultPageId) return null;
     if (isAuthenticated) return defaultPageId;
     if (STATIC_MENUS.has(defaultPageId)) return defaultPageId;
-    return asyncValidatedId; // 非同期検証完了まではnull（ローディング表示）
+    if (!pageIndex) return null; // 索引の読み込みまではローディング表示
+    return pageIndex.byId.has(defaultPageId) ? defaultPageId : "contact";
   })();
 
-  const activeMenu: string = selectedMenu ?? validatedDefaultPageId ?? "";
+  const activeMenu: string = (() => {
+    if (selectedMenu) return selectedMenu;
+    if (urlPage === undefined) return ""; // `?p=` のページを特定中
+    return urlPage ?? validatedDefaultPageId ?? "";
+  })();
+
+  // ブラウザのタブのタイトル
+  useEffect(() => {
+    const title =
+      activeMenu === "contact"
+        ? "Contact"
+        : pageIndex?.byId.get(activeMenu)?.title;
+    document.title = title ? `${title} | AUDITIVE` : "AUDITIVE";
+  }, [activeMenu, pageIndex]);
 
   const handleMenuClick = (menu: string) => {
     setSelectedMenu(menu);
+    setUrlPath(null);
     setShowSecretLogin(false);
+    const url = pageUrl(pagePath(menu, pageIndex));
+    if (url !== currentUrl()) {
+      globalThis.history.pushState(null, "", url);
+    }
   };
 
   const handleContentNotFound = () => {
     setSelectedMenu("contact");
+    setUrlPath(null);
+    globalThis.history.replaceState(null, "", pageUrl("contact"));
   };
 
   if ((isLoading || isAuthLoading) && !activeMenu) {

@@ -1,41 +1,50 @@
 import { useCallback } from "react";
-import { createContent } from "@/api/Content";
+import { createContent, SlugRejectedError } from "@/api/Content";
+import { slugError } from "@/lib/pagePath";
 
 interface UseSubmitContentProps {
   title: string;
   content: string;
-  setTitle: (title: string) => void;
-  setContent: (content: string) => void;
+  slug: string;
+  resetForm: () => void;
+  setSlugServerError: (message: string | null) => void;
   setIsLoading: (isLoading: boolean) => void;
 }
 
 export const useSubmitContent = ({
   title,
   content,
-  setTitle,
-  setContent,
+  slug,
+  resetForm,
+  setSlugServerError,
   setIsLoading,
 }: UseSubmitContentProps) => {
   const handleSubmit = useCallback(
     async (status: "draft" | "published") => {
+      // 形の誤りは入力欄に出ているので、送らずに止める
+      if (slugError(slug)) return;
       setIsLoading(true);
       try {
-        await createContent(title, content, status);
+        await createContent(title, content, status, slug || undefined);
         alert(
           `Content ${
             status === "draft" ? "saved as draft" : "published"
           } successfully!`,
         );
-        setTitle("");
-        setContent("");
+        resetForm();
       } catch (error) {
-        console.error("Error creating content:", error);
-        alert("Failed to create content");
+        if (error instanceof SlugRejectedError) {
+          // 入力は残したまま、slug の欄に理由を出す
+          setSlugServerError(error.message);
+        } else {
+          console.error("Error creating content:", error);
+          alert("Failed to create content");
+        }
       } finally {
         setIsLoading(false);
       }
     },
-    [title, content, setTitle, setContent, setIsLoading],
+    [title, content, slug, resetForm, setSlugServerError, setIsLoading],
   );
 
   return { handleSubmit };
