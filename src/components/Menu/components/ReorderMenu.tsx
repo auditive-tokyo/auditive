@@ -123,6 +123,8 @@ const DraggableMenuItem: React.FC<DraggableMenuItemProps> = ({
   onRemoveChild,
 }) => {
   const handleToggleSelect = () => {
+    // 親メニューは他の親に入れられないので選ばない
+    if (item.isParent) return;
     onSelectItem(item.name === selectedItemId ? null : item.name);
   };
 
@@ -135,11 +137,11 @@ const DraggableMenuItem: React.FC<DraggableMenuItemProps> = ({
     <li
       ref={provided.innerRef}
       {...provided.draggableProps}
-      className={getDraggableClassName(
+      className={`${getDraggableClassName(
         item,
         defaultPageId,
         snapshot.isDragging,
-      )}
+      )} ${item.isParent && snapshot.combineTargetFor ? "ring-2 ring-purple-400 bg-purple-900/40" : ""}`}
       data-id={item.name}
     >
       <button
@@ -148,10 +150,11 @@ const DraggableMenuItem: React.FC<DraggableMenuItemProps> = ({
         onClick={handleToggleSelect}
         aria-label={`Select ${item.label}`}
       />
-      <div className="flex items-center justify-between w-full relative z-10">
+      {/* 行のタップを下の選択用ボタンに通す。ハンドルと Default ボタンだけ受け取る */}
+      <div className="flex items-center justify-between w-full relative z-10 pointer-events-none">
         <div className="flex items-center w-full">
           <span
-            className="mr-2 px-1 py-1 bg-gray-700 rounded cursor-grab"
+            className="mr-2 px-1 py-1 bg-gray-700 rounded cursor-grab pointer-events-auto"
             {...provided.dragHandleProps}
           >
             ≡
@@ -171,7 +174,7 @@ const DraggableMenuItem: React.FC<DraggableMenuItemProps> = ({
               e.stopPropagation();
               onSetDefaultPage(item.name);
             }}
-            className={`ml-2 px-2 py-1 text-xs rounded ${getDefaultButtonClassName(
+            className={`ml-2 px-2 py-1 text-xs rounded pointer-events-auto ${getDefaultButtonClassName(
               item.name === defaultPageId,
             )}`}
           >
@@ -321,7 +324,8 @@ export const ReorderMenu: React.FC<ReorderMenuProps> = ({
   return (
     <div className="h-full pt-[80px] pb-20 overflow-y-auto">
       <DragDropContext onDragEnd={onDragEnd}>
-        <Droppable droppableId="menu-items">
+        {/* isCombineEnabled: ページを親メニューに重ねて離すと子ページに入る（Menu.tsx の handleDragEnd） */}
+        <Droppable droppableId="menu-items" isCombineEnabled>
           {(provided, snapshot) => (
             <ul
               className={`flex flex-col items-start pl-12 gap-4 

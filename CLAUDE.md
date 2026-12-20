@@ -11,8 +11,10 @@ src/
 │   ├── Menu/       # Navigation system
 │   ├── BackgroundVideo/
 │   └── CyberCursor/  # Custom cursor effect
-├── hooks/          # Custom hooks (useSiteSettings)
-├── lib/amplify/    # AWS Amplify configuration (Cognito auth only)
+├── hooks/          # Custom hooks (useSiteSettings, usePageIndex)
+├── lib/
+│   ├── amplify/    # AWS Amplify configuration (Cognito auth only)
+│   └── pagePath.ts # ページの URL（?p=）の組み立てと解決
 └── types/          # TypeScript definitions
 ```
 
@@ -45,7 +47,7 @@ flowchart LR
             DDBContent[("DynamoDB: content-table<br/>正 (source of truth)")]
             DDBConfig[("DynamoDB: site-config")]
             DDBRate[("DynamoDB: rate-limit")]
-            S3[("S3: content-md (非公開 / Block Public Access)<br/>markdown / contents-list.json / site-config.json")]
+            S3[("S3: auditive-content-bucket (非公開 / Block Public Access)<br/>markdown / contents-list.json / site-config.json")]
         end
     end
 
@@ -83,7 +85,7 @@ flowchart LR
 - **管理者書き込み**: フロント（Cognito 認証）→ API Gateway `/admin/*` → `content_crud` Lambda → **DynamoDB（正）** に保存し、**S3 へ write-through**（`contents/{id}.md` と一覧 `contents-list.json`）。
 - **お問い合わせ**: フロント → API Gateway `/contact` → `contact_form` Lambda → レートリミット確認後、Zoho SMTP でメール送信。
 - **認証**: Cognito User Pool（管理者のみ、セルフサインアップ無効）。フロントは Amplify 経由でトークンを取得し `/admin/*` 呼び出しに付与。
-- **ページの URL**: `/?p=<親メニューの slug>/<slug>`（親が無ければ `/?p=<slug>`、slug が無ければ ID）。パスにしないのは GitHub Pages が直接開いたパスを 404 で返すため。ページは**最後の区切りだけ**で特定するので slug はサイト全体で一意（Lambda が 409 で弾く）で、親を組み替えても古いリンクは開き、正しい URL に書き換わる。規則は `src/lib/pagePath.ts` と `content_crud/app.py` の2か所で同じにしておくこと。
+- **ページの URL**: `/?p=<親メニューの slug>/<slug>`（親が無ければ `/?p=<slug>`、slug が無ければ ID）。デフォルトのページだけは `?p=` を付けずトップ（`/`）で表示する（`App.tsx` の `urlFor`）。パスにしないのは GitHub Pages が直接開いたパスを 404 で返すため。ページは**最後の区切りだけ**で特定するので slug はサイト全体で一意（Lambda が 409 で弾く）で、親を組み替えても古いリンクは開き、正しい URL に書き換わる。規則は `src/lib/pagePath.ts` と `content_crud/app.py` の2か所で同じにしておくこと。
 - **公開一覧 `contents-list.json`** は本文を持たないが、親メニューには `isParentMenu` と `children` を載せる。親子の判定は本文の JSON を読むので、載せないとログインしていない訪問者に親メニューが普通のページに見える（2026-05〜12 はそうなっていた）。
 
 > 補足: S3 は読み取り高速化のためのレイヤーで、コンテンツの正 (source of truth) は DynamoDB。Lambda が書き込み時に両者を同期している。
