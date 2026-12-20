@@ -4,6 +4,9 @@ import React, { useEffect, useRef, useState } from "react";
 const VIDEO_WIDTH = 1280;
 const VIDEO_HEIGHT = 720;
 
+// この時間マウスやキーの操作が無ければ動画を止める（下の useEffect を参照）
+const IDLE_PAUSE_MS = 60_000;
+
 // 初期グリッドサイズを計算
 const getInitialGrid = () => ({
   cols: Math.ceil(window.innerWidth / VIDEO_WIDTH),
@@ -54,6 +57,50 @@ const BackgroundVideo: React.FC = () => {
     const syncInterval = setInterval(syncVideos, 1000);
     return () => clearInterval(syncInterval);
   }, [grid]);
+
+  // 操作が無いあいだは動画を止める。再生中の動画が見えていると、Chrome などは
+  // 画面をスリープさせない（Video Wake Lock）ので、開いたままだと Mac がずっと起きている。
+  // マウス・キー・スクロール・タッチがあれば再開する。タブが隠れたときも止める
+  useEffect(() => {
+    const videos = () =>
+      videoRefs.current.filter((v): v is HTMLVideoElement => v !== null);
+    let idleTimer: ReturnType<typeof setTimeout> | undefined;
+    let paused = false;
+
+    const pause = () => {
+      paused = true;
+      videos().forEach((video) => video.pause());
+    };
+
+    const wake = () => {
+      clearTimeout(idleTimer);
+      if (document.hidden) {
+        pause();
+        return;
+      }
+      if (paused) {
+        paused = false;
+        videos().forEach((video) => {
+          video.play().catch(() => {
+            // 自動再生が拒まれたら止まったまま（背景なので困らない）
+          });
+        });
+      }
+      idleTimer = setTimeout(pause, IDLE_PAUSE_MS);
+    };
+
+    const events = ["pointermove", "pointerdown", "keydown", "wheel", "touchstart", "scroll"];
+    events.forEach((name) =>
+      globalThis.addEventListener(name, wake, { passive: true }),
+    );
+    document.addEventListener("visibilitychange", wake);
+    wake();
+    return () => {
+      clearTimeout(idleTimer);
+      events.forEach((name) => globalThis.removeEventListener(name, wake));
+      document.removeEventListener("visibilitychange", wake);
+    };
+  }, []);
 
   const totalVideos = grid.cols * grid.rows;
   const videoSrc = import.meta.env.BASE_URL + "videos/bg_noise.mp4";
