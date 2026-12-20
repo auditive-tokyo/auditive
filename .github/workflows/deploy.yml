@@ -101,14 +101,19 @@ jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
     needs: deploy-infrastructure
+    # gh-pages に push するのは、ここと毎日のサイトマップ更新（sitemap.yml）。同時に走らせない
+    concurrency:
+      group: gh-pages
+      cancel-in-progress: false
     steps:
       - name: Checkout
         uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6
 
+      # 24 にしているのは、サイトマップのスクリプト（.ts）を Node でそのまま動かすため（22.18 以上）
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: "20"
+          node-version: "24"
 
       - name: Download environment file
         uses: actions/download-artifact@95815c38cf2ff2164869cbab79da8d1f422bc89e # v4
@@ -128,6 +133,11 @@ jobs:
           VITE_COGNITO_USER_POOL_CLIENT_ID: ${{ env.USER_POOL_CLIENT_ID }}
           VITE_AWS_REGION: ${{ secrets.AWS_REGION }}
         run: npm run build
+
+      # 公開中のページ一覧から作る。ページの追加・編集はデプロイなしでも本番に出るので、
+      # sitemap.yml が毎日作り直している
+      - name: Generate sitemap
+        run: node scripts/generate-sitemap.ts "$API_URL" dist/sitemap.xml
 
       - name: Deploy
         uses: peaceiris/actions-gh-pages@4f9cc6602d3f66b9c108549d475ec49e8ef4d45e # v4

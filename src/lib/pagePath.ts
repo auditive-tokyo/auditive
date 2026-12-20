@@ -1,4 +1,6 @@
-import { Content } from "@/types";
+// `import type` にしておく。サイトマップのスクリプト（scripts/generate-sitemap.ts）が
+// このファイルを Node でそのまま読むので、型だけの import が実行時に残ると失敗する
+import type { Content } from "@/types";
 
 // ページの URL は `/?p=<親メニューの slug>/<slug>`（親が無ければ `/?p=<slug>`）。
 //
@@ -100,10 +102,12 @@ export const resolvePagePath = (
 export const readPageParam = (): string | null =>
   new URLSearchParams(globalThis.location.search).get(PAGE_PARAM);
 
-/** `?p=` 付きの URL。`URLSearchParams` は `/` を `%2F` にしてしまうので自前で組む。 */
+/** `?p=...` の部分。`URLSearchParams` は `/` を `%2F` にしてしまうので自前で組む。 */
+export const pageQuery = (path: string): string =>
+  `?${PAGE_PARAM}=${encodeURIComponent(path).replaceAll("%2F", "/")}`;
+
+/** `?p=` 付きの URL。path が無ければ（デフォルトのページ）サイトのトップ。 */
 export const pageUrl = (path: string | null): string => {
   const base = globalThis.location.pathname;
-  if (!path) return base;
-  const encoded = encodeURIComponent(path).replaceAll("%2F", "/");
-  return `${base}?${PAGE_PARAM}=${encoded}`;
+  return path ? `${base}${pageQuery(path)}` : base;
 };
