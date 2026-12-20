@@ -207,7 +207,8 @@ export const Menu: React.FC<MenuProps> = ({ activeMenu, onMenuClick }) => {
   );
 
   return (
-    <nav className="fixed top-[120px] left-4 z-50">
+    // スマホではヘッダーのキャッチコピーが2行になり、120px だと重なるのでその下まで下げる
+    <nav className="fixed top-[168px] md:top-[120px] left-4 z-50">
       <MenuToggle isOpen={isOpen} onClick={() => setIsOpen(!isOpen)} />
 
       <div

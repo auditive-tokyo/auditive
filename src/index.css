@@ -59,6 +59,21 @@
     @apply bg-[#1f1f1f] p-5;
   }
 
+  /* ヘッダーはロゴ画像の上下に黒い余白があるので、上下の詰め物を減らす */
+  .site-header {
+    @apply pt-2 pb-4;
+  }
+
+  /* ロゴ＋波線の帯。高さで大きさを決め、狭い画面では幅に合わせて縮む。
+     screen で黒い地をヘッダーの背景色に溶かし、波線の左右の端はフェードさせる。 */
+  .site-logo {
+    @apply block mx-auto w-auto max-w-full mb-1;
+    height: clamp(72px, 11vw, 130px);
+    object-fit: contain;
+    mix-blend-mode: screen;
+    mask-image: linear-gradient(to right, transparent, #000 15%, #000 85%, transparent);
+  }
+
   /* サイトタイトル（h1と同じ見た目、でもh1ではない） */
   .site-title {
     @apply text-4xl font-bold tracking-wide;
