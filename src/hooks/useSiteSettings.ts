@@ -20,6 +20,8 @@ export const useSiteSettings = () => {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [siteConfig, setSiteConfig] = useState<SiteConfig | null>(null);
   const [defaultPageId, setDefaultPageId] = useState<string | null>(null); // nullで開始
+  // 読み込みに失敗した（設定が無いのではなく、通信や API のエラー）
+  const [loadError, setLoadError] = useState(false);
 
   // サイト設定を更新する（内部用）
   const updateSiteConfigInternal = useCallback(
@@ -38,24 +40,21 @@ export const useSiteSettings = () => {
   // サイト設定を取得する
   const fetchSiteConfig = useCallback(async () => {
     setIsLoading(true);
+    setLoadError(false);
     try {
       const data = await getSiteConfig();
       setSiteConfig(data);
-      if (data.defaultPageId) {
-        setDefaultPageId(data.defaultPageId);
-      }
+      // まだ一度も保存されていなければ、お問い合わせをデフォルトにする（保存はしない）
+      setDefaultPageId(data?.defaultPageId || "contact");
     } catch (error) {
+      // 以前はここで初期設定を書き込んでいた。訪問者は書き込めないので「Loading...」のまま
+      // 止まり、ログイン中だと一時的なエラーでメニューの並びまで空で上書きしていた
       console.error("Error fetching site config:", error);
-      // エラー時は初期設定を作成
-      try {
-        await updateSiteConfigInternal("siteConfig", "contact", []);
-      } catch (createError) {
-        console.error("Error creating initial site config:", createError);
-      }
+      setLoadError(true);
     } finally {
       setIsLoading(false);
     }
-  }, [updateSiteConfigInternal]);
+  }, []);
 
   // 自分を含め、どこかで設定が変わったら反映する
   useEffect(() => {
@@ -72,7 +71,7 @@ export const useSiteSettings = () => {
 
   // ページ読み込み時にサイト設定を取得
   useEffect(() => {
-    fetchSiteConfig();
+    void fetchSiteConfig(); // 失敗は fetchSiteConfig の中の catch で受けている
   }, [fetchSiteConfig]);
 
   // サイト設定を更新する（外部API用）
@@ -107,6 +106,7 @@ export const useSiteSettings = () => {
 
   return {
     isLoading,
+    loadError,
     defaultPageId,
     menuOrder: siteConfig?.menuOrder || [],
     setDefaultPage,

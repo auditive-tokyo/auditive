@@ -25,7 +25,7 @@ const currentUrl = () =>
 
 const AppContent: React.FC = () => {
   const { isAuthenticated, isAuthLoading } = useAuth();
-  const { defaultPageId, isLoading } = useSiteSettings();
+  const { defaultPageId, isLoading, loadError } = useSiteSettings();
   const pageIndex = usePageIndex(isAuthenticated, isAuthLoading);
   const [selectedMenu, setSelectedMenu] = useState<string | null>(null);
   // URL の `?p=` の値。メニューで選び直すまでは、これが表示するページを決める
@@ -150,6 +150,7 @@ const AppContent: React.FC = () => {
       <MainContent
         activeMenu={activeMenu}
         onContentNotFound={handleContentNotFound}
+        siteLoadError={loadError}
       />
     );
   };

@@ -186,6 +186,8 @@ interface NormalMenuProps {
   onCreateParentMenu?: (name: string) => Promise<boolean>;
   expandedParents: Set<string>;
   publishedPages: MenuItem[];
+  /** ページ一覧を読み込めなかった（一覧の下に知らせる） */
+  pagesLoadError?: boolean;
 }
 
 export const NormalMenu: React.FC<NormalMenuProps> = ({
@@ -198,7 +200,8 @@ export const NormalMenu: React.FC<NormalMenuProps> = ({
   onDeleteMenuItem,
   onCreateParentMenu,
   expandedParents,
-  publishedPages
+  publishedPages,
+  pagesLoadError = false,
 }) => {
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -337,7 +340,13 @@ export const NormalMenu: React.FC<NormalMenuProps> = ({
           )}
         </React.Fragment>
       ))}
-      
+
+      {pagesLoadError && (
+        <li className="px-4 pr-8 text-sm text-red-300">
+          Couldn&apos;t load the pages. Please reload.
+        </li>
+      )}
+
       {isAuthenticated && (
         <ParentMenuCreator
           showInput={showParentMenuInput}

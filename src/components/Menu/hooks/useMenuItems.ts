@@ -36,6 +36,8 @@ const parseParentMenuContent = (
 
 export const useMenuItems = (isAuthenticated: boolean, isAuthLoading: boolean = false) => {
   const [dynamicPages, setDynamicPages] = useState<MenuItem[]>([]);
+  // ページ一覧を読み込めなかった（メニューにページが出ない理由を見せるため）
+  const [pagesLoadError, setPagesLoadError] = useState(false);
 
   // サイト設定フックを使用
   const {
@@ -97,12 +99,14 @@ export const useMenuItems = (isAuthenticated: boolean, isAuthLoading: boolean = 
           });
 
         setDynamicPages(dynamicMenuPages);
+        setPagesLoadError(false);
       } catch (error) {
         console.error("Error fetching pages:", error);
+        setPagesLoadError(true);
       }
     };
 
-    fetchPages();
+    void fetchPages(); // 失敗は fetchPages の中の catch で受けている
   }, [isAuthenticated, isAuthLoading]);
 
   // Memoize filtered arrays
@@ -183,10 +187,9 @@ export const useMenuItems = (isAuthenticated: boolean, isAuthLoading: boolean = 
     await setDbMenuOrder([]);
   };
 
-  // Add function to set default page
-  const setDefaultPage = async (pageId: string) => {
-    await setDbDefaultPage(pageId);
-  };
+  // デフォルトのページを設定する。失敗したら false（例外にはならない）
+  const setDefaultPage = (pageId: string): Promise<boolean> =>
+    setDbDefaultPage(pageId);
 
   // Add delete menu item function
   const deleteMenuItem = async (pageId: string) => {
@@ -363,6 +366,7 @@ export const useMenuItems = (isAuthenticated: boolean, isAuthLoading: boolean = 
 
   return {
     menuItems,
+    pagesLoadError,
     orderedPublishedPages,
     publishedPages, // publishedPagesも返す
     draftPages,
