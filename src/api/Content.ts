@@ -6,6 +6,19 @@ const BASE_URL = import.meta.env.VITE_API_BASE_URL;
 /** slug がほかのページと重複している（409）か、形が正しくない（400）。message はサーバーの説明。 */
 export class SlugRejectedError extends Error {}
 
+// ページの作成・更新・削除を知らせる。URL の索引（usePageIndex）はこれを聞いて読み直す。
+// 読み直さないと、親メニューに入れたページや slug を変えたページの URL が古いままになる
+const contentsChanged = new EventTarget();
+
+export const onContentsChanged = (listener: () => void): (() => void) => {
+  contentsChanged.addEventListener("change", listener);
+  return () => contentsChanged.removeEventListener("change", listener);
+};
+
+const notifyContentsChanged = () => {
+  contentsChanged.dispatchEvent(new Event("change"));
+};
+
 const throwForStatus = async (res: Response, action: string) => {
   if (res.ok) return;
   if (res.status === 409 || res.status === 400) {
@@ -35,7 +48,9 @@ export const createContent = async (
     }),
   });
   await throwForStatus(res, "create content");
-  return (await res.json()) as Content;
+  const created = (await res.json()) as Content;
+  notifyContentsChanged();
+  return created;
 };
 
 /**
@@ -61,7 +76,9 @@ export const updateContent = async (
     }),
   });
   await throwForStatus(res, "update content");
-  return (await res.json()) as Content;
+  const updated = (await res.json()) as Content;
+  notifyContentsChanged();
+  return updated;
 };
 
 export const deleteContent = async (id: string): Promise<string> => {
@@ -71,6 +88,7 @@ export const deleteContent = async (id: string): Promise<string> => {
     headers,
   });
   if (!res.ok) throw new Error(`Failed to delete content: ${res.status}`);
+  notifyContentsChanged();
   return id;
 };
 

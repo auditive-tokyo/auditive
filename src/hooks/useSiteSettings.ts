@@ -5,6 +5,17 @@ import {
   updateSiteConfig as updateSiteConfigApi,
 } from "@/api/siteConfig";
 
+// このフックは App とメニューがそれぞれ使い、状態は別々に持つ。片方で設定を変えたら
+// もう片方にも伝える（伝えないと、メニューでデフォルトを変えても App は古いデフォルトを
+// トップ（/）に表示し、新しいデフォルトに `?p=` を付けてしまう）
+const siteConfigChanged = new EventTarget();
+
+class SiteConfigChangeEvent extends Event {
+  constructor(readonly config: SiteConfig) {
+    super("change");
+  }
+}
+
 export const useSiteSettings = () => {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [siteConfig, setSiteConfig] = useState<SiteConfig | null>(null);
@@ -18,10 +29,7 @@ export const useSiteSettings = () => {
         newDefaultPageId,
         newMenuOrder,
       );
-      setSiteConfig(updated);
-      if (newDefaultPageId !== undefined) {
-        setDefaultPageId(newDefaultPageId);
-      }
+      siteConfigChanged.dispatchEvent(new SiteConfigChangeEvent(updated));
       return updated;
     },
     [],
@@ -48,6 +56,19 @@ export const useSiteSettings = () => {
       setIsLoading(false);
     }
   }, [updateSiteConfigInternal]);
+
+  // 自分を含め、どこかで設定が変わったら反映する
+  useEffect(() => {
+    const handleChange = (event: Event) => {
+      const { config } = event as SiteConfigChangeEvent;
+      setSiteConfig(config);
+      if (config.defaultPageId) {
+        setDefaultPageId(config.defaultPageId);
+      }
+    };
+    siteConfigChanged.addEventListener("change", handleChange);
+    return () => siteConfigChanged.removeEventListener("change", handleChange);
+  }, []);
 
   // ページ読み込み時にサイト設定を取得
   useEffect(() => {

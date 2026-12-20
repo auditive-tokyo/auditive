@@ -45,42 +45,6 @@ export const Menu: React.FC<MenuProps> = ({ activeMenu, onMenuClick }) => {
     });
   }, []);
 
-  // Handle drag end
-  const handleDragEnd = useCallback(
-    (result: DropResult) => {
-      const { destination, source } = result;
-
-      // ドロップ先がない場合は何もしない
-      if (!destination) {
-        return;
-      }
-
-      // 親メニューへのドラッグ＆ドロップは、ReorderMenu内で処理される
-      if (
-        destination.droppableId.startsWith("parent-") ||
-        source.droppableId.startsWith("parent-")
-      ) {
-        return;
-      }
-
-      // 通常のメニュー順序変更
-      if (
-        destination.droppableId === source.droppableId &&
-        destination.index === source.index
-      ) {
-        return;
-      }
-
-      const items = [...orderedPublishedPages];
-      const [removed] = items.splice(source.index, 1);
-      items.splice(destination.index, 0, removed);
-
-      const newOrder = items.map((item) => item.name);
-      updateCustomOrder(newOrder);
-    },
-    [orderedPublishedPages, updateCustomOrder],
-  );
-
   // Menu item click handler
   const handleMenuClick = useCallback(
     (menu: string, isParent: boolean = false) => {
@@ -189,6 +153,41 @@ export const Menu: React.FC<MenuProps> = ({ activeMenu, onMenuClick }) => {
       }
     },
     [removeChildFromParent],
+  );
+
+  // Handle drag end
+  const handleDragEnd = useCallback(
+    (result: DropResult) => {
+      const { destination, source, combine, draggableId } = result;
+
+      // 別の項目の上に重ねて離した: ページを親メニューに重ねたときだけ子ページに入れる
+      if (combine) {
+        const target = orderedPublishedPages.find(
+          (page) => page.name === combine.draggableId,
+        );
+        const dragged = orderedPublishedPages.find(
+          (page) => page.name === draggableId,
+        );
+        if (target?.isParent && dragged && !dragged.isParent) {
+          void handleAddChildToParent(target.name, dragged.name);
+        }
+        return;
+      }
+
+      // ドロップ先がない、または動いていない場合は何もしない
+      if (!destination || destination.index === source.index) {
+        return;
+      }
+
+      // 通常のメニュー順序変更
+      const items = [...orderedPublishedPages];
+      const [removed] = items.splice(source.index, 1);
+      items.splice(destination.index, 0, removed);
+
+      const newOrder = items.map((item) => item.name);
+      void updateCustomOrder(newOrder);
+    },
+    [orderedPublishedPages, updateCustomOrder, handleAddChildToParent],
   );
 
   // Spring animations

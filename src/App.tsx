@@ -66,17 +66,6 @@ const AppContent: React.FC = () => {
     return pageIndex ? null : undefined;
   })();
 
-  // `?p=` を正しい URL に書き換える。親メニューを組み替えたあとの古いリンクや、
-  // ID で開いたページは今の `親/slug` に、見つからなければ `?p=` を外す。
-  // 履歴は増やさない（戻るで同じページに戻るだけになるため）
-  useEffect(() => {
-    if (!urlPath || urlPage === undefined) return;
-    const canonical = pageUrl(urlPage ? pagePath(urlPage, pageIndex) : null);
-    if (canonical !== currentUrl()) {
-      globalThis.history.replaceState(null, "", canonical);
-    }
-  }, [urlPath, urlPage, pageIndex]);
-
   // defaultPageIdの検証。ログインしていなければ、公開されているページか確かめる
   const validatedDefaultPageId = (() => {
     if (isAuthLoading || !defaultPageId) return null;
@@ -92,6 +81,24 @@ const AppContent: React.FC = () => {
     return urlPage ?? validatedDefaultPageId ?? "";
   })();
 
+  // 表示するページの URL。デフォルトのページは `?p=` を付けず、サイトのトップ（/）にする
+  const urlFor = (menu: string) =>
+    menu === validatedDefaultPageId
+      ? pageUrl(null)
+      : pageUrl(pagePath(menu, pageIndex));
+
+  // アドレスバーを表示中のページの正しい URL に書き換える。親メニューを組み替えたあとの
+  // 古いリンクや ID で開いたページは今の `親/slug` に、デフォルトのページはトップに、
+  // 見つからなければ `?p=` を外す。履歴は増やさない（戻るで同じページに戻るだけになるため）。
+  // 索引とデフォルトの読み込みが終わるまでは待つ（途中の値で書き換えないように）
+  useEffect(() => {
+    if (!activeMenu || !pageIndex || validatedDefaultPageId === null) return;
+    const canonical = urlFor(activeMenu);
+    if (canonical !== currentUrl()) {
+      globalThis.history.replaceState(null, "", canonical);
+    }
+  });
+
   // ブラウザのタブのタイトル
   useEffect(() => {
     const title =
@@ -105,7 +112,7 @@ const AppContent: React.FC = () => {
     setSelectedMenu(menu);
     setUrlPath(null);
     setShowSecretLogin(false);
-    const url = pageUrl(pagePath(menu, pageIndex));
+    const url = urlFor(menu);
     if (url !== currentUrl()) {
       globalThis.history.pushState(null, "", url);
     }
