@@ -7,6 +7,7 @@ import { getContent as getPublicContent } from "@/api/public";
 import { Content } from "@/types";
 import { useAuth } from "@/auth/AuthContext";
 import { markdownComponents } from "../shared/markdownComponents";
+import LoadError from "@/components/LoadError";
 const EditContent = lazy(() => import("../EditContent/EditContent"));
 
 interface ShowContentProps {
@@ -18,6 +19,8 @@ const ShowContent: React.FC<ShowContentProps> = ({ id, onNotFound }) => {
   const [content, setContent] = useState<Content | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false); // 編集モードの状態管理
+  // 読み込みに失敗した（ページが無いのではなく、通信や API のエラー）
+  const [loadFailed, setLoadFailed] = useState(false);
   const { isAuthenticated, isAuthLoading } = useAuth();
   const onNotFoundRef = useRef(onNotFound);
   useEffect(() => {
@@ -30,6 +33,7 @@ const ShowContent: React.FC<ShowContentProps> = ({ id, onNotFound }) => {
     const fetchContent = async () => {
       setIsLoading(true);
       setContent(null);
+      setLoadFailed(false);
       try {
         const data = isAuthenticated
           ? await getAdminContent(id)
@@ -45,13 +49,14 @@ const ShowContent: React.FC<ShowContentProps> = ({ id, onNotFound }) => {
           onNotFoundRef.current?.();
         } else {
           console.error("Error fetching content:", error);
+          setLoadFailed(true);
         }
       } finally {
         setIsLoading(false);
       }
     };
 
-    fetchContent();
+    void fetchContent(); // 失敗は fetchContent の中の catch で受けている
   }, [id, isAuthenticated, isAuthLoading]);
 
   // 編集モードの切り替え
@@ -67,6 +72,10 @@ const ShowContent: React.FC<ShowContentProps> = ({ id, onNotFound }) => {
 
   if (isLoading) {
     return <div>Loading...</div>;
+  }
+
+  if (loadFailed) {
+    return <LoadError message="Couldn't load this page. Please try again." />;
   }
 
   if (!content) {

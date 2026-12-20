@@ -3,10 +3,12 @@ import { requireAuthHeaders } from "./auth";
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
-export const getSiteConfig = async (): Promise<SiteConfig> => {
+/** サイト設定。まだ一度も保存されていなければ（404）null。それ以外の失敗は例外。 */
+export const getSiteConfig = async (): Promise<SiteConfig | null> => {
   const res = await fetch(`${BASE_URL}/site-config`, {
     headers: { "Content-Type": "application/json" },
   });
+  if (res.status === 404) return null;
   if (!res.ok) throw new Error(`Failed to fetch site config: ${res.status}`);
   return (await res.json()) as SiteConfig;
 };

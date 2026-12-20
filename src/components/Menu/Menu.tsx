@@ -21,6 +21,7 @@ export const Menu: React.FC<MenuProps> = ({ activeMenu, onMenuClick }) => {
 
   const {
     menuItems,
+    pagesLoadError,
     orderedPublishedPages,
     publishedPages, // publishedPagesもエクスポートする
     updateCustomOrder,
@@ -78,7 +79,10 @@ export const Menu: React.FC<MenuProps> = ({ activeMenu, onMenuClick }) => {
   // Add a handler for setting default page
   const handleSetDefaultPage = useCallback(
     (pageId: string) => {
-      setDefaultPage(pageId);
+      // 失敗しても reject せず false が返る（useSiteSettings の updateSiteConfig が受けている）
+      void setDefaultPage(pageId).then((ok) => {
+        if (!ok) alert("Failed to set the default page");
+      });
     },
     [setDefaultPage],
   );
@@ -245,6 +249,7 @@ export const Menu: React.FC<MenuProps> = ({ activeMenu, onMenuClick }) => {
             onCreateParentMenu={handleCreateParentMenu}
             expandedParents={expandedParents}
             publishedPages={publishedPages}
+            pagesLoadError={pagesLoadError}
           />
         )}
       </div>

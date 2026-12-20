@@ -1,5 +1,6 @@
 import React, { Suspense, lazy } from "react";
 import Contact from "./Contact/Contact";
+import LoadError from "../LoadError";
 const CreateContent = lazy(() => import("./CreateContent/CreateContent"));
 const ShowContent = lazy(() => import("./ShowContent/ShowContent"));
 import { VALID_MENU_OPTIONS } from "../Menu/Menu";
@@ -7,13 +8,22 @@ import { VALID_MENU_OPTIONS } from "../Menu/Menu";
 interface ContentProps {
   activeMenu: string;
   onContentNotFound?: () => void;
+  siteLoadError?: boolean;
 }
 
-const Content: React.FC<ContentProps> = ({ activeMenu, onContentNotFound }) => {
+const Content: React.FC<ContentProps> = ({
+  activeMenu,
+  onContentNotFound,
+  siteLoadError,
+}) => {
   const renderContent = () => {
-    // activeMenuが空の場合はローディング表示
+    // activeMenuが空の場合はローディング表示。サイト設定が読めずに決まらないなら、そう知らせる
     if (!activeMenu) {
-      return <div>Loading...</div>;
+      return siteLoadError ? (
+        <LoadError message="Couldn't load the site. Please try again." />
+      ) : (
+        <div>Loading...</div>
+      );
     }
 
     const staticMenus = VALID_MENU_OPTIONS.filter((menu) => menu !== "login");
