@@ -22,16 +22,26 @@ const RESERVED_SLUGS = new Set([...STATIC_PAGES, "login"]);
 
 const PAGE_PARAM = "p";
 
+/** 前後のハイフンを取る（`/^-+|-+$/` は長い入力でバックトラックが重くなるので使わない）。 */
+const trimHyphens = (text: string): string => {
+  let start = 0;
+  let end = text.length;
+  while (start < end && text[start] === "-") start++;
+  while (end > start && text[end - 1] === "-") end--;
+  return text.slice(start, end);
+};
+
 /** タイトルから slug の候補を作る。英数字が無いタイトル（日本語など）は空になる。 */
 export const slugify = (text: string): string =>
-  text
-    .normalize("NFKD")
-    .replaceAll(/[\u0300-\u036f]/g, "") // é → e のように、アクセントだけ落とす
-    .toLowerCase()
-    .replaceAll(/[^a-z0-9]+/g, "-")
-    .replaceAll(/^-+|-+$/g, "")
-    .slice(0, SLUG_MAX_LENGTH)
-    .replace(/-+$/, "");
+  trimHyphens(
+    trimHyphens(
+      text
+        .normalize("NFKD")
+        .replaceAll(/[\u0300-\u036f]/g, "") // é → e のように、アクセントだけ落とす
+        .toLowerCase()
+        .replaceAll(/[^a-z0-9]+/g, "-"),
+    ).slice(0, SLUG_MAX_LENGTH), // 切った位置がハイフンなら、もう一度取る
+  );
 
 /** slug が使えない理由を返す。使えるなら null。空は「slug なし」で、使える。 */
 export const slugError = (slug: string): string | null => {

@@ -36,7 +36,8 @@ if (!apiBase || !outFile) {
 }
 
 const getJson = async <T>(path: string): Promise<T> => {
-  const url = `${apiBase.replace(/\/+$/, "")}/${path}`;
+  const base = apiBase.endsWith("/") ? apiBase : apiBase + "/";
+  const url = base + path;
   const res = await fetch(url);
   if (!res.ok) throw new Error(`GET ${url}: ${res.status}`);
   return (await res.json()) as T;
