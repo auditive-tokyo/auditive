@@ -94,9 +94,28 @@ interface Spider {
   tick: (t: number) => void;
 }
 
+// 大きさの基準はスマホの見た目。以前は画面の幅そのものを基準にしていたので、
+// PC ではクモが幅に比例して3倍以上に膨らんでいた。幅をこの値で頭打ちにする。
+const SIZE_BASE_MAX = 400;
+
+// ドットの密度もスマホに合わせる。数が一定だと広い画面ほどまばらになり、
+// 脚が届く範囲のぎりぎりまで伸びて間延びして見える。
+const BASE_DOT_COUNT = 333;
+const BASE_DOT_AREA = 375 * 812;
+
+function sizeBase() {
+  return min(globalThis.innerWidth, SIZE_BASE_MAX);
+}
+
+function dotCount() {
+  const area = globalThis.innerWidth * globalThis.innerHeight;
+  return max(BASE_DOT_COUNT, Math.round((area / BASE_DOT_AREA) * BASE_DOT_COUNT));
+}
+
 // Spider を生成する関数
 function createSpider(ctx: CanvasRenderingContext2D): Spider {
-  const pts: Point[] = many(333, () => ({
+  const base = sizeBase();
+  const pts: Point[] = many(dotCount(), () => ({
     x: rnd(globalThis.innerWidth),
     y: rnd(globalThis.innerHeight),
     len: 0,
@@ -116,7 +135,7 @@ function createSpider(ctx: CanvasRenderingContext2D): Spider {
   const kx = rnd(0.8, 0.8);
   const ky = rnd(0.8, 0.8);
   const walkRadius = { x: rnd(50, 50), y: rnd(50, 50) };
-  const r = globalThis.innerWidth / rnd(100, 150);
+  const r = base / rnd(100, 150);
 
   return {
     follow(newX: number, newY: number) {
@@ -138,8 +157,8 @@ function createSpider(ctx: CanvasRenderingContext2D): Spider {
         const dx = pt.x - x;
         const dy = pt.y - y;
         const len = hypot(dx, dy);
-        let radius = min(2, globalThis.innerWidth / len / 5);
-        const increasing = len < globalThis.innerWidth / 10 && i++ < 8;
+        let radius = min(2, base / len / 5);
+        const increasing = len < base / 10 && i++ < 8;
         const dir = increasing ? 0.1 : -0.1;
         if (increasing) {
           radius *= 1.5;

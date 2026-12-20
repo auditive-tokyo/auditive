@@ -12,7 +12,9 @@ on:
 jobs:
   test:
     timeout-minutes: 15
-    runs-on: ubuntu-latest
+    # ubuntu-latest は 26.04 になり、Playwright 1.60 は chromium を入れられない。
+    # Playwright を対応版に上げたら latest に戻してよい。
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
