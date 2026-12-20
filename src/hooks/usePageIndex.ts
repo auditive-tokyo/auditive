@@ -25,7 +25,8 @@ export const usePageIndex = (
     const load = isAuthenticated ? getAdminContents : getAllContents;
     const reload = () => {
       const request = ++latest;
-      load()
+      // 失敗は catch で空の索引にしているので、最後の then が失敗することはない
+      void load()
         .then(buildPageIndex)
         .catch((error: unknown) => {
           console.error("Error fetching page index:", error);
