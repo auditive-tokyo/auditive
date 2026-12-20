@@ -11,6 +11,8 @@ from aws_cdk import (
 )
 from constructs import Construct
 
+from resource_names import CONTENT_BUCKET_NAME
+
 CORS_ALLOWED_ORIGINS = [
     "https://auditive-tokyo.github.io",
     "https://auditive.tokyo",
@@ -76,7 +78,7 @@ class ApiGwStack(Stack):
         # ── S3 Bucket ────────────────────────────────────────────────────────
         content_bucket = s3.Bucket(
             self, "ContentBucket",
-            bucket_name="auditive-content-md",
+            bucket_name=CONTENT_BUCKET_NAME,
             block_public_access=s3.BlockPublicAccess.BLOCK_ALL,
             removal_policy=RemovalPolicy.RETAIN,
             versioned=False,  # NOSONAR - versioning not needed; content is managed via DynamoDB + S3 write-through
@@ -144,7 +146,7 @@ class ApiGwStack(Stack):
             return apigw.AwsIntegration(
                 service="s3",
                 integration_http_method="GET",
-                path=f"auditive-content-md/{s3_path}",
+                path=f"{CONTENT_BUCKET_NAME}/{s3_path}",
                 options=apigw.IntegrationOptions(
                     credentials_role=api_gw_role,
                     request_parameters=request_parameters or {},
