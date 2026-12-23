@@ -246,6 +246,16 @@ class ApiGwStack(Stack):
             authorization_type=apigw.AuthorizationType.COGNITO,
         )
 
+        # /admin/image-upload ─── POST → Lambda content_crud
+        # 画像をブラウザから S3 に直接上げるための署名付き POST を出す
+        admin_image_upload = admin_resource.add_resource("image-upload")
+        admin_image_upload.add_method(
+            "POST",
+            crud_integration,
+            authorizer=authorizer,
+            authorization_type=apigw.AuthorizationType.COGNITO,
+        )
+
         # ── Outputs ───────────────────────────────────────────────────────────
         CfnOutput(
             self, "ApiEndpoint",

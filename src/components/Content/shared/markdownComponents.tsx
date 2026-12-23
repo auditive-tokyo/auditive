@@ -28,6 +28,15 @@ export const markdownComponents = {
       </a>
     ),
 
+  // 画像は画面に入ってから読み込む
+  img: ({
+    node: _node,
+    alt,
+    ...props
+  }: React.ComponentPropsWithoutRef<"img"> & { node?: unknown }) => (
+    <img alt={alt ?? ""} loading="lazy" decoding="async" {...props} />
+  ),
+
   // divやiframeなどのHTMLをそのまま扱えるようにする
   p: ({ children }: { children?: React.ReactNode }) => {
     if (

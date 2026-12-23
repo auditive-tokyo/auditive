@@ -15,7 +15,14 @@ from resource_names import CONTENT_BUCKET_NAME
 
 
 class LambdaStack(Stack):
-    def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
+    def __init__(
+        self,
+        scope: Construct,
+        construct_id: str,
+        media_bucket: s3.IBucket,
+        media_base_url: str,
+        **kwargs,
+    ) -> None:
         super().__init__(scope, construct_id, **kwargs)
 
         # Parameters
@@ -104,6 +111,8 @@ class LambdaStack(Stack):
                 "CONTENT_TABLE": "auditive-content-table",
                 "SITE_CONFIG_TABLE": "auditive-site-config",
                 "CONTENT_BUCKET": CONTENT_BUCKET_NAME,
+                "MEDIA_BUCKET": media_bucket.bucket_name,
+                "MEDIA_BASE_URL": media_base_url,
             },
         )
 
@@ -122,6 +131,10 @@ class LambdaStack(Stack):
             self, "ContentBucketRef", CONTENT_BUCKET_NAME
         )
         content_bucket_ref.grant_read_write(content_crud_fn)
+
+        # 画像のアップロード用の署名付き POST を出す（署名に使うのはこの Lambda の権限）。
+        # 置き場所は images/ の下だけ
+        media_bucket.grant_put(content_crud_fn, "images/*")
 
         CfnOutput(
             self, "ContentCrudFunctionArn",

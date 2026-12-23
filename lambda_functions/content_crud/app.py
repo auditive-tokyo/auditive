@@ -21,6 +21,8 @@ ACCOUNT_ID = boto3.client('sts', config=_BOTO_CONFIG).get_caller_identity()['Acc
 CONTENT_TABLE = os.environ.get('CONTENT_TABLE', 'auditive-content-table')
 SITE_CONFIG_TABLE = os.environ.get('SITE_CONFIG_TABLE', 'auditive-site-config')
 S3_BUCKET = os.environ.get('CONTENT_BUCKET', 'auditive-content-bucket')
+MEDIA_BUCKET = os.environ.get('MEDIA_BUCKET', '')
+MEDIA_BASE_URL = os.environ.get('MEDIA_BASE_URL', '').rstrip('/')
 CONTENT_TYPE_JSON = 'application/json'
 
 # ページの URL（`?p=<親の slug>/<slug>`）に使う。親子は URL を組み立てるときに
@@ -460,6 +462,68 @@ def handle_link_preview(event):
         return make_response(502, {'message': 'Could not fetch the page'})
 
 
+# ── 画像のアップロード ─────────────────────────────────────────────────
+# ブラウザは縮めて WebP にしてから上げる（WebP にできないブラウザは JPEG / PNG）。
+# GIF はアニメーションが消えないように、そのまま上げる。SVG はスクリプトを
+# 仕込めるので受け付けない。
+IMAGE_EXTENSIONS = {
+    'image/webp': 'webp',
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/gif': 'gif',
+}
+IMAGE_MAX_BYTES = 10 * 1024 * 1024
+IMAGE_UPLOAD_EXPIRES_SECONDS = 300
+# ファイル名は毎回新しいので、中身が変わることはない
+IMAGE_CACHE_CONTROL = 'public, max-age=31536000, immutable'
+
+# 署名付き POST の宛先は、リージョンのエンドポイントにする。作ったばかりのバケットに
+# s3.amazonaws.com で送ると、しばらく 307 で転送されて CORS で失敗する
+_media_s3_client = boto3.client(
+    's3',
+    endpoint_url=f"https://s3.{os.environ.get('AWS_REGION', 'ap-northeast-1')}.amazonaws.com",
+    config=Config(
+        connect_timeout=5,
+        read_timeout=10,
+        signature_version='s3v4',
+        s3={'addressing_style': 'virtual'},
+    ),
+)
+
+
+def handle_image_upload(body):
+    if not MEDIA_BUCKET or not MEDIA_BASE_URL:
+        return make_response(500, {'message': 'Image upload is not configured'})
+    content_type = body.get('contentType')
+    size = body.get('size')
+    ext = IMAGE_EXTENSIONS.get(content_type)
+    if not ext:
+        return make_response(400, {'message': 'Only WebP, JPEG, PNG and GIF images can be uploaded'})
+    if not isinstance(size, int) or isinstance(size, bool) or size <= 0:
+        return make_response(400, {'message': 'size is required'})
+    if size > IMAGE_MAX_BYTES:
+        return make_response(400, {'message': 'The image is larger than 10 MB'})
+
+    now = datetime.now(timezone.utc)
+    key = f"images/{now:%Y/%m}/{uuid.uuid4()}.{ext}"
+    post = _media_s3_client.generate_presigned_post(
+        Bucket=MEDIA_BUCKET,
+        Key=key,
+        Fields={'Content-Type': content_type, 'Cache-Control': IMAGE_CACHE_CONTROL},
+        Conditions=[
+            {'Content-Type': content_type},
+            {'Cache-Control': IMAGE_CACHE_CONTROL},
+            ['content-length-range', 1, IMAGE_MAX_BYTES],
+        ],
+        ExpiresIn=IMAGE_UPLOAD_EXPIRES_SECONDS,
+    )
+    return make_response(200, {
+        'url': post['url'],
+        'fields': post['fields'],
+        'publicUrl': f"{MEDIA_BASE_URL}/{key}",
+    })
+
+
 def _route_content_item(http_method, content_id, body):
     if http_method == 'GET':
         return handle_get_content(content_id)
@@ -468,6 +532,16 @@ def _route_content_item(http_method, content_id, body):
     if http_method == 'DELETE':
         return handle_delete_content(content_id)
     return None
+
+
+# (resource, method) → 処理。/admin/contents/{id} は ID を取るので _route_content_item で分ける
+_ROUTES = {
+    ('/admin/contents', 'GET'): lambda _event, _body: handle_list_contents(),
+    ('/admin/contents', 'POST'): lambda _event, body: handle_create_content(body),
+    ('/admin/site-config', 'PUT'): lambda _event, body: handle_update_site_config(body),
+    ('/admin/link-preview', 'GET'): lambda event, _body: handle_link_preview(event),
+    ('/admin/image-upload', 'POST'): lambda _event, body: handle_image_upload(body),
+}
 
 
 def lambda_handler(event, context):
@@ -485,20 +559,13 @@ def lambda_handler(event, context):
     except (json.JSONDecodeError, TypeError):
         return make_response(400, {'message': 'Invalid JSON body'})
 
-    if resource == '/admin/contents' and http_method == 'GET':
-        return handle_list_contents()
-    if resource == '/admin/contents' and http_method == 'POST':
-        return handle_create_content(body)
-
     if resource == '/admin/contents/{id}':
         result = _route_content_item(http_method, path_params.get('id', ''), body)
         if result:
             return result
 
-    if resource == '/admin/site-config' and http_method == 'PUT':
-        return handle_update_site_config(body)
-
-    if resource == '/admin/link-preview' and http_method == 'GET':
-        return handle_link_preview(event)
+    handler = _ROUTES.get((resource, http_method))
+    if handler:
+        return handler(event, body)
 
     return make_response(404, {'message': 'Not Found'})
