@@ -482,7 +482,12 @@ IMAGE_CACHE_CONTROL = 'public, max-age=31536000, immutable'
 _media_s3_client = boto3.client(
     's3',
     endpoint_url=f"https://s3.{os.environ.get('AWS_REGION', 'ap-northeast-1')}.amazonaws.com",
-    config=Config(signature_version='s3v4', s3={'addressing_style': 'virtual'}),
+    config=Config(
+        connect_timeout=5,
+        read_timeout=10,
+        signature_version='s3v4',
+        s3={'addressing_style': 'virtual'},
+    ),
 )
 
 
@@ -529,6 +534,16 @@ def _route_content_item(http_method, content_id, body):
     return None
 
 
+# (resource, method) → 処理。/admin/contents/{id} は ID を取るので _route_content_item で分ける
+_ROUTES = {
+    ('/admin/contents', 'GET'): lambda _event, _body: handle_list_contents(),
+    ('/admin/contents', 'POST'): lambda _event, body: handle_create_content(body),
+    ('/admin/site-config', 'PUT'): lambda _event, body: handle_update_site_config(body),
+    ('/admin/link-preview', 'GET'): lambda event, _body: handle_link_preview(event),
+    ('/admin/image-upload', 'POST'): lambda _event, body: handle_image_upload(body),
+}
+
+
 def lambda_handler(event, context):
     global _request_origin
     _request_origin = _get_allowed_origin(event)
@@ -544,23 +559,13 @@ def lambda_handler(event, context):
     except (json.JSONDecodeError, TypeError):
         return make_response(400, {'message': 'Invalid JSON body'})
 
-    if resource == '/admin/contents' and http_method == 'GET':
-        return handle_list_contents()
-    if resource == '/admin/contents' and http_method == 'POST':
-        return handle_create_content(body)
-
     if resource == '/admin/contents/{id}':
         result = _route_content_item(http_method, path_params.get('id', ''), body)
         if result:
             return result
 
-    if resource == '/admin/site-config' and http_method == 'PUT':
-        return handle_update_site_config(body)
-
-    if resource == '/admin/link-preview' and http_method == 'GET':
-        return handle_link_preview(event)
-
-    if resource == '/admin/image-upload' and http_method == 'POST':
-        return handle_image_upload(body)
+    handler = _ROUTES.get((resource, http_method))
+    if handler:
+        return handler(event, body)
 
     return make_response(404, {'message': 'Not Found'})

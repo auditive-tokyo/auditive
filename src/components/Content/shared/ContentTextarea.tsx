@@ -38,6 +38,12 @@ interface PastedUrl {
 const isDraggingFiles = (e: React.DragEvent) =>
   Array.from(e.dataTransfer.types).includes("Files");
 
+const uploadStatus = (uploading: number): string => {
+  if (uploading === 0) return "or drag & drop / paste images";
+  if (uploading === 1) return "Uploading 1 image...";
+  return `Uploading ${uploading} images...`;
+};
+
 /** アップロード中の画像の仮の行。終わったら本物の画像の markdown に置き換える。 */
 let uploadSeq = 0;
 const uploadPlaceholder = () => `[Uploading image ${++uploadSeq}...]`;
@@ -291,9 +297,7 @@ const ContentTextarea: React.FC<ContentTextareaProps> = ({
           }}
         />
         <span className="text-gray-400">
-          {uploading > 0
-            ? `Uploading ${uploading} image${uploading > 1 ? "s" : ""}...`
-            : "or drag & drop / paste images"}
+          {uploadStatus(uploading)}
         </span>
       </div>
       {activePaste && (
