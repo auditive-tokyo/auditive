@@ -118,6 +118,39 @@ export const fetchLinkPreview = async (url: string): Promise<LinkPreview> => {
   return (await res.json()) as LinkPreview;
 };
 
+interface ImageUploadTicket {
+  /** S3 の POST の宛先 */
+  url: string;
+  /** フォームに入れる署名など（ファイルより前に入れる） */
+  fields: Record<string, string>;
+  /** 上げたあとの公開 URL（CloudFront） */
+  publicUrl: string;
+}
+
+/** 画像を S3 に上げて、公開 URL を返す。署名付き POST は Lambda（Cognito 必須）が出す。 */
+export const uploadImage = async (image: Blob): Promise<string> => {
+  const headers = await requireAuthHeaders();
+  const res = await fetch(`${BASE_URL}/admin/image-upload`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ contentType: image.type, size: image.size }),
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { message?: string };
+    throw new Error(body.message ?? `Failed to start the upload: ${res.status}`);
+  }
+  const ticket = (await res.json()) as ImageUploadTicket;
+
+  const form = new FormData();
+  for (const [name, value] of Object.entries(ticket.fields)) {
+    form.append(name, value);
+  }
+  form.append("file", image); // S3 はファイルを最後に置く決まり
+  const upload = await fetch(ticket.url, { method: "POST", body: form });
+  if (!upload.ok) throw new Error(`Failed to upload the image: ${upload.status}`);
+  return ticket.publicUrl;
+};
+
 export const getAdminContents = async (): Promise<Content[]> => {
   const headers = await requireAuthHeaders();
   const res = await fetch(`${BASE_URL}/admin/contents`, { headers });

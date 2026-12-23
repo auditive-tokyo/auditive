@@ -48,7 +48,9 @@ flowchart LR
             DDBConfig[("DynamoDB: site-config")]
             DDBRate[("DynamoDB: rate-limit")]
             S3[("S3: auditive-content-bucket (非公開 / Block Public Access)<br/>markdown / contents-list.json / site-config.json")]
+            S3Media[("S3: 画像 (auditive-media スタック / 非公開)<br/>images/YYYY/MM/uuid.webp")]
         end
+        CF["CloudFront (画像の配信 / OAC)"]
     end
 
     Zoho["Zoho SMTP (メール送信)"]
@@ -75,6 +77,12 @@ flowchart LR
     CRUD -- "書き込み (正)" --> DDBContent
     CRUD -- "menu order / default page" --> DDBConfig
     CRUD -- "write-through (md + 一覧 JSON)" --> S3
+
+    %% --- 画像 ---
+    Editor -- "POST /admin/image-upload → 署名付き POST を受け取る" --> APIGW
+    Editor -- "画像を直接アップロード" --> S3Media
+    View -- "画像を表示" --> CF
+    CF -- "OAC で GetObject" --> S3Media
 ```
 
 ### データフロー概要
@@ -83,6 +91,7 @@ flowchart LR
 
 - **公開読み取り**: フロント → API Gateway → **S3 の AWS 統合**（Lambda を経由しない）。S3 バケットは非公開（Block Public Access 全ブロック）で、API Gateway が実行用 IAM ロールでサーバー側から `GetObject` し、その本文をクライアントへ返す。**署名付き URL も公開バケットも使わない**。生の markdown / JSON を返し、クライアント側で HTML にレンダリング。
 - **管理者書き込み**: フロント（Cognito 認証）→ API Gateway `/admin/*` → `content_crud` Lambda → **DynamoDB（正）** に保存し、**S3 へ write-through**（`contents/{id}.md` と一覧 `contents-list.json`）。
+- **画像**: 置き場所は `auditive-media` スタック（`cdk/media_stack.py`）の非公開バケットで、配信は CloudFront（OAC）。管理画面で画像をドロップ・貼り付け・「Add image」すると、ブラウザで長い辺 2000px の WebP に縮めて（EXIF も消える。GIF はそのまま）、`/admin/image-upload`（Cognito 必須）で `content_crud` から署名付き POST をもらい、S3 に直接上げる。本文には CloudFront の URL で `![](...)` が入る。SVG は受け付けない。上限 10MB。`index.html` の CSP の `connect-src` に S3 のエンドポイントを入れてある。本文から消した画像は S3 に残る（掃除はしない）。
 - **お問い合わせ**: フロント → API Gateway `/contact` → `contact_form` Lambda → レートリミット確認後、Zoho SMTP でメール送信。
 - **認証**: Cognito User Pool（管理者のみ、セルフサインアップ無効）。フロントは Amplify 経由でトークンを取得し `/admin/*` 呼び出しに付与。
 - **ページの URL**: `/?p=<親メニューの slug>/<slug>`（親が無ければ `/?p=<slug>`、slug が無ければ ID）。デフォルトのページだけは `?p=` を付けずトップ（`/`）で表示する（`App.tsx` の `urlFor`）。パスにしないのは GitHub Pages が直接開いたパスを 404 で返すため。ページは**最後の区切りだけ**で特定するので slug はサイト全体で一意（Lambda が 409 で弾く）で、親を組み替えても古いリンクは開き、正しい URL に書き換わる。規則は `src/lib/pagePath.ts` と `content_crud/app.py` の2か所で同じにしておくこと。

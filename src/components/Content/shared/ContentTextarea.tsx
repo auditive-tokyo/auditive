@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
-import { fetchLinkPreview } from "@/api/Content";
+import { fetchLinkPreview, uploadImage } from "@/api/Content";
 import { checkForH1 } from "./markdownComponents";
 import { buildLinkCardBlock, LinkCardData } from "./linkCardFormat";
+import { altFromFileName, isUploadableImage, prepareImage } from "./prepareImage";
 
 interface ContentTextareaProps {
   value: string;
@@ -33,10 +34,20 @@ interface PastedUrl {
   start: number;
 }
 
+/** ドラッグしているものにファイルが含まれているか（文字列のドラッグでは反応しない）。 */
+const isDraggingFiles = (e: React.DragEvent) =>
+  Array.from(e.dataTransfer.types).includes("Files");
+
+/** アップロード中の画像の仮の行。終わったら本物の画像の markdown に置き換える。 */
+let uploadSeq = 0;
+const uploadPlaceholder = () => `[Uploading image ${++uploadSeq}...]`;
+
 /**
- * 本文（markdown）の入力欄。URL だけを貼ると、そのまま入力したうえで
- * 「ブログカードにする / リンクのまま」を選ぶバーを出す。何もしなければ
- * 今まで通り URL のまま（表示ではリンクになる）。
+ * 本文（markdown）の入力欄。
+ * - URL だけを貼ると、そのまま入力したうえで「ブログカードにする / リンクのまま」を
+ *   選ぶバーを出す。何もしなければ今まで通り URL のまま（表示ではリンクになる）。
+ * - 画像はドラッグ&ドロップ・貼り付け・「Add image」ボタンでアップロードし、
+ *   カーソルの位置に `![](URL)` を入れる。
  */
 const ContentTextarea: React.FC<ContentTextareaProps> = ({
   value,
@@ -45,15 +56,118 @@ const ContentTextarea: React.FC<ContentTextareaProps> = ({
   const [pasted, setPasted] = useState<PastedUrl | null>(null);
   const [isFetching, setIsFetching] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(0);
+  const [isDragOver, setIsDragOver] = useState(false);
+  const dragDepth = useRef(0);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const showWarning = checkForH1(value);
 
-  // カードの情報を取っているあいだに本文が書き換わることがあるので、最新の本文を持っておく
+  // カードの情報を取ったり画像を上げたりしているあいだに本文が書き換わることが
+  // あるので、最新の本文を持っておく
   const valueRef = useRef(value);
   useEffect(() => {
     valueRef.current = value;
   }, [value]);
 
+  // 入力欄から少し外れてドロップすると、ブラウザが画像を開いて編集中の内容が
+  // 消えてしまう。編集画面にいるあいだは、外でのファイルのドロップを無視する
+  useEffect(() => {
+    const ignoreFileDrop = (e: DragEvent) => {
+      if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
+    };
+    window.addEventListener("dragover", ignoreFileDrop);
+    window.addEventListener("drop", ignoreFileDrop);
+    return () => {
+      window.removeEventListener("dragover", ignoreFileDrop);
+      window.removeEventListener("drop", ignoreFileDrop);
+    };
+  }, []);
+
+  // 画像が同時にいくつも上がり終わっても取りこぼさないように、ref もすぐ書き換える
+  const setValue = (next: string) => {
+    valueRef.current = next;
+    onChange(next);
+  };
+
+  const uploadImages = (files: File[]) => {
+    const images = files.filter(isUploadableImage);
+    if (images.length === 0) {
+      setNotice("Only images can be uploaded (SVG is not supported).");
+      return;
+    }
+    setNotice(null);
+
+    // カーソルの位置に、仮の行を独立した行として入れる
+    const current = valueRef.current;
+    const pos = textareaRef.current?.selectionEnd ?? current.length;
+    const placeholders = images.map(() => uploadPlaceholder());
+    const before = current.slice(0, pos);
+    const after = current.slice(pos);
+    const lead = before === "" || before.endsWith("\n") ? "" : "\n";
+    const trail = after.startsWith("\n") ? "" : "\n";
+    setValue(before + lead + placeholders.join("\n") + trail + after);
+
+    images.forEach((file, i) => {
+      const placeholder = placeholders[i];
+      setUploading((n) => n + 1);
+      prepareImage(file)
+        .then(uploadImage)
+        .then((url) => {
+          const markdown = `![${altFromFileName(file.name)}](${url})`;
+          setValue(valueRef.current.replace(placeholder, markdown));
+        })
+        .catch((error: unknown) => {
+          console.error("Error uploading image:", error);
+          const reason = error instanceof Error ? error.message : "";
+          setNotice(`Could not upload ${file.name}. ${reason}`);
+          // 仮の行を消す（行ごと）
+          setValue(
+            valueRef.current.replace(`${placeholder}\n`, "").replace(placeholder, ""),
+          );
+        })
+        .finally(() => setUploading((n) => n - 1));
+    });
+  };
+
+  const handleDragEnter = (e: React.DragEvent) => {
+    if (!isDraggingFiles(e)) return;
+    e.preventDefault();
+    dragDepth.current += 1;
+    setIsDragOver(true);
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    if (!isDraggingFiles(e)) return;
+    e.preventDefault(); // これが無いとドロップできない
+    e.dataTransfer.dropEffect = "copy";
+  };
+
+  // 中の要素に出入りするたびに enter / leave が来るので、数えて外に出たときだけ消す
+  const handleDragLeave = (e: React.DragEvent) => {
+    if (!isDraggingFiles(e)) return;
+    dragDepth.current = Math.max(0, dragDepth.current - 1);
+    if (dragDepth.current === 0) setIsDragOver(false);
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    if (!isDraggingFiles(e)) return;
+    e.preventDefault();
+    dragDepth.current = 0;
+    setIsDragOver(false);
+    uploadImages(Array.from(e.dataTransfer.files));
+  };
+
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    // スクリーンショットなど、画像そのものを貼ったときはアップロードする
+    const pastedImages = Array.from(e.clipboardData.files).filter(isUploadableImage);
+    if (pastedImages.length > 0) {
+      e.preventDefault();
+      setPasted(null);
+      uploadImages(pastedImages);
+      return;
+    }
+
     const raw = e.clipboardData.getData("text/plain");
     const url = raw.trim();
     setNotice(null);
@@ -114,8 +228,15 @@ const ContentTextarea: React.FC<ContentTextareaProps> = ({
 
   return (
     <div>
-      <div className="relative">
+      <div
+        className="relative"
+        onDragEnter={handleDragEnter}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+      >
         <textarea
+          ref={textareaRef}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onPaste={handlePaste}
@@ -130,6 +251,50 @@ const ContentTextarea: React.FC<ContentTextareaProps> = ({
             &lt;h1&gt;
           </div>
         )}
+        {isDragOver && (
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 rounded border-2 border-dashed border-cyan-400 bg-gray-900/85 text-cyan-300">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              className="h-12 w-12"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+            >
+              <path d="M12 16V4m0 0-4 4m4-4 4 4" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" strokeLinecap="round" />
+            </svg>
+            <p className="text-lg font-semibold">Drop images to upload</p>
+            <p className="text-sm text-gray-400">
+              Resized to 2000px and converted to WebP
+            </p>
+          </div>
+        )}
+      </div>
+      <div className="mt-2 flex items-center gap-3 text-sm">
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          className="rounded bg-gray-700 px-3 py-1 text-white hover:bg-gray-600"
+        >
+          Add image
+        </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          onChange={(e) => {
+            uploadImages(Array.from(e.target.files ?? []));
+            e.target.value = ""; // 同じファイルをもう一度選べるように
+          }}
+        />
+        <span className="text-gray-400">
+          {uploading > 0
+            ? `Uploading ${uploading} image${uploading > 1 ? "s" : ""}...`
+            : "or drag & drop / paste images"}
+        </span>
       </div>
       {activePaste && (
         <div className="mt-2 flex flex-wrap items-center gap-2 rounded bg-gray-700 px-3 py-2 text-sm">

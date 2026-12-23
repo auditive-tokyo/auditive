@@ -5,6 +5,7 @@ import aws_cdk as cdk
 
 from lambda_stack import LambdaStack
 from apigw_stack import ApiGwStack
+from media_stack import MediaStack
 
 app = cdk.App()
 
@@ -13,7 +14,16 @@ env = cdk.Environment(
     region=os.getenv("CDK_DEFAULT_REGION", "ap-northeast-1"),
 )
 
-lambda_stack = LambdaStack(app, "auditive-lambda", env=env)
+media_stack = MediaStack(app, "auditive-media", env=env)
+
+lambda_stack = LambdaStack(
+    app,
+    "auditive-lambda",
+    media_bucket=media_stack.bucket,
+    media_base_url=f"https://{media_stack.distribution.distribution_domain_name}",
+    env=env,
+)
+lambda_stack.add_dependency(media_stack)
 
 apigw_stack = ApiGwStack(
     app,
