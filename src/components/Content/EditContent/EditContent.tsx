@@ -1,11 +1,8 @@
 import React, { useState } from "react";
-import ReactMarkdown from "react-markdown";
-import rehypeRaw from "rehype-raw";
-import remarkGfm from "remark-gfm";
 import { updateContent, SlugRejectedError } from "@/api/Content";
 import { Content } from "@/types";
 import { slugError, slugify } from "@/lib/pagePath";
-import { markdownComponents } from "../shared/markdownComponents";
+import EditablePreview from "../shared/EditablePreview";
 import SlugField from "../shared/SlugField";
 import ContentTextarea from "../shared/ContentTextarea";
 
@@ -91,15 +88,7 @@ const EditContent: React.FC<EditContentProps> = ({
         <div className="flex flex-col gap-4">
           <div className="preview-content bg-gray-800 p-4 rounded">
             <h1 className="mb-4">{title}</h1>
-            <div className="prose prose-invert max-w-none">
-              <ReactMarkdown
-                rehypePlugins={[rehypeRaw]}
-                remarkPlugins={[remarkGfm]}
-                components={markdownComponents}
-              >
-                {contentText}
-              </ReactMarkdown>
-            </div>
+            <EditablePreview content={contentText} onChange={setContentText} />
           </div>
           <div className="flex gap-4">
             <button
