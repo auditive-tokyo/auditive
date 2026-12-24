@@ -1,4 +1,5 @@
 import React, { Suspense, lazy } from "react";
+import MarkdownImage from "./MarkdownImage";
 import LinkCard from "./LinkCard";
 import { LINK_CARD_LANGUAGE, parseLinkCard } from "./linkCardFormat";
 
@@ -28,14 +29,9 @@ export const markdownComponents = {
       </a>
     ),
 
-  // 画像は画面に入ってから読み込む
-  img: ({
-    node: _node,
-    alt,
-    ...props
-  }: React.ComponentPropsWithoutRef<"img"> & { node?: unknown }) => (
-    <img alt={alt ?? ""} loading="lazy" decoding="async" {...props} />
-  ),
+  // 画像は画面に入ってから読み込む。URL の `#w=..&align=..` で大きさと配置を決める
+  // （imageLayout.ts）。管理画面の Preview では、クリックして変えられる
+  img: MarkdownImage,
 
   // divやiframeなどのHTMLをそのまま扱えるようにする
   p: ({ children }: { children?: React.ReactNode }) => {

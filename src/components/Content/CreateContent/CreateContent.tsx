@@ -1,10 +1,7 @@
 import React, { useState } from "react";
-import ReactMarkdown from "react-markdown";
-import rehypeRaw from "rehype-raw";
-import remarkGfm from "remark-gfm";
 import { useCreateContent } from "./hooks/useCreateContent";
 import { ActionButtons } from "./components/ActionButtons";
-import { markdownComponents } from "../shared/markdownComponents";
+import EditablePreview from "../shared/EditablePreview";
 import SlugField from "../shared/SlugField";
 import ContentTextarea from "../shared/ContentTextarea";
 
@@ -71,15 +68,7 @@ const CreateContent: React.FC = () => {
         <div className="flex flex-col gap-4">
           <div className="preview-content bg-gray-800 p-4 rounded">
             <h1 className="mb-4">{title}</h1>
-            <div className="prose prose-invert max-w-none">
-              <ReactMarkdown
-                rehypePlugins={[rehypeRaw]}
-                remarkPlugins={[remarkGfm]}
-                components={markdownComponents}
-              >
-                {content}
-              </ReactMarkdown>
-            </div>
+            <EditablePreview content={content} onChange={setContent} />
           </div>
           <ActionButtons isLoading={isLoading} onSubmit={handleSubmit} />
         </div>
