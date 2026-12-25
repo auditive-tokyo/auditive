@@ -1,7 +1,7 @@
 import React, { useContext } from "react";
 import EditableImage from "./EditableImage";
 import { ImageEditContext } from "./ImageEditContext";
-import { layoutStyle, parseImageSrc } from "./imageLayout";
+import { parseImageSrc, responsiveLayout } from "./imageLayout";
 
 /** react-markdown が渡す node のうち、本文の中の位置だけを使う */
 interface SourceNode {
@@ -9,7 +9,7 @@ interface SourceNode {
 }
 
 /**
- * 本文の画像。URL の `#w=..&align=..`（imageLayout.ts）で大きさと配置を決める。
+ * 本文の画像。URL の `#w=..&sw=..&align=..`（imageLayout.ts）で大きさと配置を決める。
  * 管理画面の Preview（ImageEditContext が入っているとき）では、クリックして変えられる。
  */
 const MarkdownImage = ({
@@ -17,16 +17,17 @@ const MarkdownImage = ({
   src,
   alt,
   style,
+  className,
   ...props
 }: React.ComponentPropsWithoutRef<"img"> & { node?: SourceNode }) => {
-  const onEdit = useContext(ImageEditContext);
+  const edit = useContext(ImageEditContext);
   const start = node?.position?.start?.offset;
   const end = node?.position?.end?.offset;
   // 危ない URL（javascript: など）は react-markdown が空にしてくる
   if (typeof src !== "string" || src === "") {
     return <img alt={alt ?? ""} loading="lazy" decoding="async" {...props} />;
   }
-  if (onEdit && start !== undefined && end !== undefined) {
+  if (edit && start !== undefined && end !== undefined) {
     return (
       <EditableImage
         src={src}
@@ -34,11 +35,12 @@ const MarkdownImage = ({
         title={props.title}
         start={start}
         end={end}
-        onEdit={onEdit}
+        edit={edit}
       />
     );
   }
   const { url, layout } = parseImageSrc(src);
+  const responsive = responsiveLayout(layout);
   return (
     <img
       alt={alt ?? ""}
@@ -46,7 +48,8 @@ const MarkdownImage = ({
       decoding="async"
       {...props}
       src={url}
-      style={{ ...style, ...layoutStyle(layout) }}
+      className={[className, responsive?.className].filter(Boolean).join(" ") || undefined}
+      style={{ ...style, ...responsive?.style }}
     />
   );
 };

@@ -1,10 +1,11 @@
-import React from "react";
+import React, { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
 import remarkGfm from "remark-gfm";
+import DeviceToggle from "./DeviceToggle";
 import { markdownComponents } from "./markdownComponents";
 import { ImageEditContext, ImageEditHandler } from "./ImageEditContext";
-import { replaceImageSrc } from "./imageLayout";
+import { ImageDevice, replaceImageSrc, SP_MEDIA_QUERY } from "./imageLayout";
 
 interface EditablePreviewProps {
   content: string;
@@ -14,11 +15,17 @@ interface EditablePreviewProps {
 /**
  * 管理画面（作成・編集）の Preview の本文。表示は公開ページと同じで、
  * 画像だけはクリックして大きさと配置を変えられる（変えた結果は本文に書き戻す）。
+ * SP に切り替えるとスマホの幅で表示し、スマホでの画像の大きさを変えられる。
  */
 const EditablePreview: React.FC<EditablePreviewProps> = ({
   content,
   onChange,
 }) => {
+  // スマホで編集しているときは、見えているとおりスマホの大きさから始める
+  const [device, setDevice] = useState<ImageDevice>(() =>
+    globalThis.matchMedia(SP_MEDIA_QUERY).matches ? "sp" : "pc",
+  );
+
   const handleImageEdit: ImageEditHandler = (start, end, src, nextSrc) => {
     const next = replaceImageSrc(content, start, end, src, nextSrc);
     if (next === null) {
@@ -29,8 +36,20 @@ const EditablePreview: React.FC<EditablePreviewProps> = ({
   };
 
   return (
-    <ImageEditContext.Provider value={handleImageEdit}>
-      <div className="prose prose-invert max-w-none">
+    <ImageEditContext.Provider
+      value={{ onEdit: handleImageEdit, device, onDeviceChange: setDevice }}
+    >
+      <div className="mb-4 flex items-center justify-end gap-2 text-xs text-gray-400">
+        <span>Click an image to resize or align it</span>
+        <DeviceToggle device={device} onChange={setDevice} />
+      </div>
+      <div
+        className={`prose prose-invert ${
+          device === "sp"
+            ? "mx-auto max-w-[390px] outline outline-1 outline-offset-8 outline-gray-600"
+            : "max-w-none"
+        }`}
+      >
         <ReactMarkdown
           rehypePlugins={[rehypeRaw]}
           remarkPlugins={[remarkGfm]}

@@ -105,6 +105,20 @@
     @apply text-white w-full max-w-[1000px];
   }
 
+  /* 本文の画像の大きさ。値は imageLayout.ts が CSS 変数で渡す。
+     境目は Tailwind の sm と同じ（imageLayout.ts の SP_MEDIA_QUERY とそろえる） */
+  .content-image {
+    display: block;
+    width: var(--image-width);
+    max-width: 100%;
+  }
+
+  @media (max-width: 639.98px) {
+    .content-image {
+      width: var(--image-width-sp);
+    }
+  }
+
   .description-text {
     @apply text-base text-[#cccccc] mb-5 text-left leading-6;
   }
