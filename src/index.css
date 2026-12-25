@@ -9,7 +9,7 @@
 
   /* 見出しサイズの定義 - Outfit使用、boldで統一 */
   h1 {
-    @apply text-4xl font-bold tracking-wide;
+    @apply text-3xl font-bold tracking-wide sm:text-4xl;
   }
 
   h2 {
@@ -35,7 +35,7 @@
 }
 
 .prose h1 {
-  @apply text-4xl font-bold tracking-wide;
+  @apply text-3xl font-bold tracking-wide sm:text-4xl;
 }
 
 .prose h2 {
@@ -97,12 +97,28 @@
     @apply text-[24px] text-left;
   }
 
+  /* 左右の余白はここだけで付ける（.content-wrapper は入れ子で使うので、
+     そちらに付けると二重になる） */
   .content-container {
-    @apply w-full flex items-center justify-center;
+    @apply w-full flex items-center justify-center px-5 sm:px-8;
   }
 
   .content-wrapper {
-    @apply text-white w-full max-w-[1000px];
+    @apply text-white w-full max-w-[800px];
+  }
+
+  /* 本文の画像の大きさ。値は imageLayout.ts が CSS 変数で渡す。
+     境目は Tailwind の sm と同じ（imageLayout.ts の SP_MEDIA_QUERY とそろえる） */
+  .content-image {
+    display: block;
+    width: var(--image-width);
+    max-width: 100%;
+  }
+
+  @media (max-width: 639.98px) {
+    .content-image {
+      width: var(--image-width-sp);
+    }
   }
 
   .description-text {

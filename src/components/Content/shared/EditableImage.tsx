@@ -2,23 +2,26 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   buildImageSrc,
   ImageAlign,
+  ImageDevice,
   ImageLayout,
   layoutStyle,
   parseImageSrc,
   snapWidth,
   WIDTH_STEP,
+  widthFor,
 } from "./imageLayout";
-import type { ImageEditHandler } from "./ImageEditContext";
+import DeviceToggle from "./DeviceToggle";
+import type { ImageEdit } from "./ImageEditContext";
 
 interface EditableImageProps {
-  /** 本文に書いてあるままの URL（`#w=..&align=..` 付き） */
+  /** 本文に書いてあるままの URL（`#w=..&sw=..&align=..` 付き） */
   src: string;
   alt: string;
   title?: string;
   /** 画像の markdown が本文の何文字目から何文字目にあるか */
   start: number;
   end: number;
-  onEdit: ImageEditHandler;
+  edit: ImageEdit;
 }
 
 interface DragState {
@@ -35,6 +38,13 @@ const ALIGN_BUTTONS: { align: ImageAlign; label: string }[] = [
   { align: "right", label: "Right" },
 ];
 
+/** ツールバーの置き場所。小さい画像でもはみ出しにくいように、寄せた側にそろえる */
+const TOOLBAR_POSITION: Record<ImageAlign, string> = {
+  left: "left-0",
+  center: "left-1/2 -translate-x-1/2",
+  right: "right-0",
+};
+
 /** 要素の中身の幅（padding を除く）。画像の % はこの幅に対して決まる。 */
 const contentWidth = (el: HTMLElement): number => {
   const style = getComputedStyle(el);
@@ -48,7 +58,8 @@ const contentWidth = (el: HTMLElement): number => {
 /**
  * 管理画面の Preview に出す画像。クリックすると枠・角のつまみ・配置のボタンが出て、
  * つまみのドラッグで大きさ（本文の幅に対する %）を、ボタンで左・中央・右を変えられる。
- * 変えた結果は、本文の画像の URL の `#w=..&align=..` に書き戻す。
+ * 大きさは PC とスマホで別々に持てて、Preview で見ている方（device）の分を変える。
+ * 変えた結果は、本文の画像の URL の `#w=..&sw=..&align=..` に書き戻す。
  */
 const EditableImage: React.FC<EditableImageProps> = ({
   src,
@@ -56,8 +67,9 @@ const EditableImage: React.FC<EditableImageProps> = ({
   title,
   start,
   end,
-  onEdit,
+  edit,
 }) => {
+  const { onEdit, device, onDeviceChange } = edit;
   const [selected, setSelected] = useState(false);
   // ドラッグしているあいだの幅（%）。離したときに本文に書き戻す
   const [dragWidth, setDragWidth] = useState<number | null>(null);
@@ -65,8 +77,11 @@ const EditableImage: React.FC<EditableImageProps> = ({
   const dragRef = useRef<DragState | null>(null);
 
   const { url, layout } = parseImageSrc(src);
-  const shown: ImageLayout =
-    dragWidth === null ? layout : { ...layout, width: dragWidth };
+  /** 今見ている画面の幅だけを差し替えた layout */
+  const withWidth = (width: number | undefined): ImageLayout =>
+    device === "sp" ? { ...layout, spWidth: width } : { ...layout, width };
+  const shown = dragWidth === null ? layout : withWidth(dragWidth);
+  const shownWidth = widthFor(shown, device);
   const align = shown.align ?? "left";
 
   // 画像の外をクリックするか Esc で選択を外す
@@ -116,13 +131,14 @@ const EditableImage: React.FC<EditableImageProps> = ({
   const handlePointerUp = () => {
     if (!dragRef.current) return;
     dragRef.current = null;
-    if (dragWidth !== null) commit({ ...layout, width: dragWidth });
+    if (dragWidth !== null) commit(withWidth(dragWidth));
     setDragWidth(null);
   };
 
   /** 今の幅（%）。まだ指定が無ければ、表示されている大きさから求める */
   const currentWidth = (): number | null => {
-    if (layout.width !== undefined) return layout.width;
+    const set = widthFor(layout, device);
+    if (set !== undefined) return set;
     const wrapper = wrapperRef.current;
     const container = wrapper?.parentElement;
     if (!wrapper || !container) return null;
@@ -137,7 +153,30 @@ const EditableImage: React.FC<EditableImageProps> = ({
     const width = currentWidth();
     if (width === null) return;
     const delta = e.key === "ArrowRight" ? WIDTH_STEP : -WIDTH_STEP;
-    commit({ ...layout, width: snapWidth(width + delta) });
+    commit(withWidth(snapWidth(width + delta)));
+  };
+
+  // SP の Reset はスマホ用の大きさだけを消す（PC と同じに戻る）。
+  // PC の Reset は大きさと配置を消し、スマホ用の大きさは残す
+  const reset = () =>
+    commit(
+      device === "sp"
+        ? { ...layout, spWidth: undefined }
+        : { spWidth: layout.spWidth },
+    );
+
+  // 切り替えると本文の幅が変わって画像の位置がずれるので、見えるところに戻す
+  const changeDevice = (next: ImageDevice) => {
+    onDeviceChange(next);
+    requestAnimationFrame(() =>
+      wrapperRef.current?.scrollIntoView({ block: "center" }),
+    );
+  };
+
+  /** ツールバーに出す今の大きさ */
+  const sizeLabel = (): string => {
+    if (device === "sp" && shown.spWidth === undefined) return "= PC";
+    return shownWidth === undefined ? "auto" : `${shownWidth}%`;
   };
 
   // 公開ページの画像と同じ並び・余白にする。画像は Tailwind の初期スタイルで
@@ -146,11 +185,7 @@ const EditableImage: React.FC<EditableImageProps> = ({
     position: "relative",
     marginTop: "2em",
     marginBottom: "2em",
-    ...(layoutStyle(shown) ?? {
-      display: "block",
-      width: "fit-content",
-      maxWidth: "100%",
-    }),
+    ...layoutStyle(shown, device),
   };
 
   return (
@@ -169,7 +204,7 @@ const EditableImage: React.FC<EditableImageProps> = ({
         style={{
           margin: 0,
           display: "block",
-          width: shown.width === undefined ? undefined : "100%",
+          width: shownWidth === undefined ? undefined : "100%",
         }}
       />
 
@@ -187,9 +222,10 @@ const EditableImage: React.FC<EditableImageProps> = ({
         <>
           <span
             className={`not-prose absolute top-0 z-10 flex -translate-y-full ${
-              align === "right" ? "right-0" : "left-0"
+              TOOLBAR_POSITION[align]
             } items-center gap-1 whitespace-nowrap rounded-t bg-gray-900/95 px-1 py-1 text-xs text-white`}
           >
+            <DeviceToggle device={device} onChange={changeDevice} />
             {ALIGN_BUTTONS.map(({ align: value, label }) => (
               <button
                 key={value}
@@ -204,11 +240,11 @@ const EditableImage: React.FC<EditableImageProps> = ({
               </button>
             ))}
             <span className="px-1 tabular-nums text-gray-300">
-              {shown.width === undefined ? "auto" : `${shown.width}%`}
+              {sizeLabel()}
             </span>
             <button
               type="button"
-              onClick={() => commit({})}
+              onClick={reset}
               className="rounded bg-gray-700 px-2 py-0.5 hover:bg-gray-600"
             >
               Reset
