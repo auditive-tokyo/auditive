@@ -9,7 +9,6 @@ src/
 ├── components/
 │   ├── Content/    # Page creation, editing, display
 │   ├── Menu/       # Navigation system
-│   ├── BackgroundVideo/
 │   └── CyberCursor/  # Custom cursor effect
 ├── hooks/          # Custom hooks (useSiteSettings, usePageIndex)
 ├── lib/
