@@ -15,7 +15,7 @@ interface EditablePreviewProps {
 /**
  * 管理画面（作成・編集）の Preview の本文。表示は公開ページと同じで、
  * 画像だけはクリックして大きさと配置を変えられる（変えた結果は本文に書き戻す）。
- * SP に切り替えるとスマホの幅で表示し、スマホでの画像の大きさを変えられる。
+ * SP に切り替えるとスマホの本文の幅（画面 390px − 左右の余白 20px ずつ）で表示し、スマホでの画像の大きさを変えられる。
  */
 const EditablePreview: React.FC<EditablePreviewProps> = ({
   content,
@@ -46,7 +46,7 @@ const EditablePreview: React.FC<EditablePreviewProps> = ({
       <div
         className={`prose prose-invert ${
           device === "sp"
-            ? "mx-auto max-w-[390px] outline outline-1 outline-offset-8 outline-gray-600"
+            ? "mx-auto max-w-[350px] outline outline-1 outline-offset-8 outline-gray-600"
             : "max-w-none"
         }`}
       >

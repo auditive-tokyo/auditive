@@ -34,7 +34,7 @@ const Contact: React.FC = () => {
   };
 
   return (
-    <div className="p-5 rounded-lg">
+    <div className="py-5 rounded-lg">
       {" "}
       {/* 背景色を削除 */}
       <h1 className="mb-4">Contact</h1>
