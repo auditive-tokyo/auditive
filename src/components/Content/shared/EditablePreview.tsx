@@ -1,10 +1,11 @@
-import React, { useState } from "react";
+import React, { useContext, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
 import remarkGfm from "remark-gfm";
 import DeviceToggle from "./DeviceToggle";
 import { markdownComponents } from "./markdownComponents";
 import { ImageEditContext, ImageEditHandler } from "./ImageEditContext";
+import { SiteLinksContext } from "./SiteLinksContext";
 import { ImageDevice, replaceImageSrc, SP_MEDIA_QUERY } from "./imageLayout";
 
 interface EditablePreviewProps {
@@ -24,6 +25,13 @@ const EditablePreview: React.FC<EditablePreviewProps> = ({
   // スマホで編集しているときは、見えているとおりスマホの大きさから始める
   const [device, setDevice] = useState<ImageDevice>(() =>
     globalThis.matchMedia(SP_MEDIA_QUERY).matches ? "sp" : "pc",
+  );
+
+  // リンクを押しても、保存していない内容が消えないように新しいタブで開く
+  const siteLinks = useContext(SiteLinksContext);
+  const previewLinks = useMemo(
+    () => ({ ...siteLinks, openMenu: null }),
+    [siteLinks],
   );
 
   const handleImageEdit: ImageEditHandler = (start, end, src, nextSrc) => {
@@ -50,13 +58,15 @@ const EditablePreview: React.FC<EditablePreviewProps> = ({
             : "max-w-none"
         }`}
       >
-        <ReactMarkdown
-          rehypePlugins={[rehypeRaw]}
-          remarkPlugins={[remarkGfm]}
-          components={markdownComponents}
-        >
-          {content}
-        </ReactMarkdown>
+        <SiteLinksContext.Provider value={previewLinks}>
+          <ReactMarkdown
+            rehypePlugins={[rehypeRaw]}
+            remarkPlugins={[remarkGfm]}
+            components={markdownComponents}
+          >
+            {content}
+          </ReactMarkdown>
+        </SiteLinksContext.Provider>
       </div>
     </ImageEditContext.Provider>
   );

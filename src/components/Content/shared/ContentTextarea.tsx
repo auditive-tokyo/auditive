@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import { fetchLinkPreview, uploadImage } from "@/api/Content";
 import { checkForH1 } from "./markdownComponents";
 import { buildLinkCardBlock, LinkCardData } from "./linkCardFormat";
+import { SiteLinksContext } from "./SiteLinksContext";
 import { altFromFileName, isUploadableImage, prepareImage } from "./prepareImage";
 
 interface ContentTextareaProps {
@@ -59,6 +60,7 @@ const ContentTextarea: React.FC<ContentTextareaProps> = ({
   value,
   onChange,
 }) => {
+  const { findMenu, pageOf } = useContext(SiteLinksContext);
   const [pasted, setPasted] = useState<PastedUrl | null>(null);
   const [isFetching, setIsFetching] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -201,10 +203,16 @@ const ContentTextarea: React.FC<ContentTextareaProps> = ({
       image: "",
       siteName: "",
     };
+    // サイトの中のページは url だけにする。サーバーが取る HTML にはページごとの
+    // 情報が無く、表示するときにそのページから補えるため（LinkCard.tsx）
+    const menu = findMenu(url);
+    const isOwnPage = menu !== null && pageOf(menu) !== undefined;
     try {
-      card = { ...(await fetchLinkPreview(url)), url };
-      if (!card.title) {
-        setNotice("Could not read the page title. The card shows the URL instead.");
+      if (!isOwnPage) {
+        card = { ...(await fetchLinkPreview(url)), url };
+        if (!card.title) {
+          setNotice("Could not read the page title. The card shows the URL instead.");
+        }
       }
     } catch (error) {
       console.error("Error fetching link preview:", error);

@@ -7,14 +7,20 @@ import { AuthProvider, useAuth } from "./auth/AuthContext";
 import PrivateRoute from "./auth/PrivateRoute";
 import Login from "./components/Content/Login/Login";
 import CyberCursor from "./components/CyberCursor/CyberCursor";
+import {
+  SiteLinks,
+  SiteLinksContext,
+} from "./components/Content/shared/SiteLinksContext";
 import { useSiteSettings } from "./hooks/useSiteSettings";
 import { usePageIndex } from "./hooks/usePageIndex";
 import {
   pagePath,
   pageUrl,
+  PAGE_PARAM,
   readPageParam,
   resolvePagePath,
 } from "./lib/pagePath";
+import { parseSiteUrl } from "./lib/siteLink";
 
 const SECRET_LOGIN_HASH = "#fxxking-login";
 
@@ -115,7 +121,21 @@ const AppContent: React.FC = () => {
     const url = urlFor(menu);
     if (url !== currentUrl()) {
       globalThis.history.pushState(null, "", url);
+      // 下のほうのリンクから開いても、次のページは先頭から見せる
+      globalThis.scrollTo(0, 0);
     }
+  };
+
+  const siteLinks: SiteLinks = {
+    findMenu: (href) => {
+      const url = parseSiteUrl(href);
+      // `/` 以外はファイル、`#` 付きは特別な URL なので、ブラウザに任せる
+      if (url?.pathname !== "/" || url.hash) return null;
+      const path = url.searchParams.get(PAGE_PARAM);
+      return path ? resolvePagePath(path, pageIndex) : validatedDefaultPageId;
+    },
+    pageOf: (menu) => pageIndex?.byId.get(menu),
+    openMenu: handleMenuClick,
   };
 
   const handleContentNotFound = () => {
@@ -164,7 +184,9 @@ const AppContent: React.FC = () => {
       <CyberCursor />
       <Header />
       <Menu activeMenu={activeMenu} onMenuClick={handleMenuClick} />
-      {renderContent()}
+      <SiteLinksContext.Provider value={siteLinks}>
+        {renderContent()}
+      </SiteLinksContext.Provider>
       <Footer />
     </div>
   );

@@ -1,33 +1,22 @@
 import React, { Suspense, lazy } from "react";
 import MarkdownImage from "./MarkdownImage";
+import ContentLink from "./ContentLink";
 import LinkCard from "./LinkCard";
 import { LINK_CARD_LANGUAGE, parseLinkCard } from "./linkCardFormat";
 
 // mermaid(600KB+)を初期バンドルから除外して遅延ロード
 const MermaidBlock = lazy(() => import("./MermaidBlock"));
 
-/** ページ内の見出しへのリンクやメール・電話は、今のタブのまま開く。 */
-const opensInSameTab = (href?: string): boolean =>
-  !href || href.startsWith("#") || /^(mailto|tel):/i.test(href);
-
 // ReactMarkdown用の共通コンポーネント定義
 export const markdownComponents = {
-  // リンクは新しいタブで開く（markdown の [text](url)、URL の自動リンク、<a> タグのどれでも）
+  // 外のサイトは新しいタブで、サイトの中は今のタブで開く
+  // （markdown の [text](url)、URL の自動リンク、<a> タグのどれでも）
   a: ({
     node: _node,
-    href,
-    children,
     ...props
-  }: React.ComponentPropsWithoutRef<"a"> & { node?: unknown }) =>
-    opensInSameTab(href) ? (
-      <a href={href} {...props}>
-        {children}
-      </a>
-    ) : (
-      <a href={href} {...props} target="_blank" rel="noopener noreferrer">
-        {children}
-      </a>
-    ),
+  }: React.ComponentPropsWithoutRef<"a"> & { node?: unknown }) => (
+    <ContentLink {...props} />
+  ),
 
   // 画像は画面に入ってから読み込む。URL の `#w=..&align=..` で大きさと配置を決める
   // （imageLayout.ts）。管理画面の Preview では、クリックして変えられる
