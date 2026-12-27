@@ -141,6 +141,8 @@ const AppContent: React.FC = () => {
         <PrivateRoute>
           <MainContent
             activeMenu={activeMenu}
+            pageIndex={pageIndex}
+            onMenuClick={handleMenuClick}
             onContentNotFound={handleContentNotFound}
           />
         </PrivateRoute>
@@ -149,6 +151,8 @@ const AppContent: React.FC = () => {
     return (
       <MainContent
         activeMenu={activeMenu}
+        pageIndex={pageIndex}
+        onMenuClick={handleMenuClick}
         onContentNotFound={handleContentNotFound}
         siteLoadError={loadError}
       />

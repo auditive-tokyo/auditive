@@ -1,18 +1,25 @@
 import React, { Suspense, lazy } from "react";
 import Contact from "./Contact/Contact";
+import ParentPage from "./ParentPage/ParentPage";
 import LoadError from "../LoadError";
+import { PageIndex, parentMenuChildren } from "@/lib/pagePath";
 const CreateContent = lazy(() => import("./CreateContent/CreateContent"));
 const ShowContent = lazy(() => import("./ShowContent/ShowContent"));
 import { VALID_MENU_OPTIONS } from "../Menu/Menu";
 
 interface ContentProps {
   activeMenu: string;
+  /** ページの索引。読み込み中は null */
+  pageIndex: PageIndex | null;
+  onMenuClick: (menu: string) => void;
   onContentNotFound?: () => void;
   siteLoadError?: boolean;
 }
 
 const Content: React.FC<ContentProps> = ({
   activeMenu,
+  pageIndex,
+  onMenuClick,
   onContentNotFound,
   siteLoadError,
 }) => {
@@ -29,6 +36,8 @@ const Content: React.FC<ContentProps> = ({
     const staticMenus = VALID_MENU_OPTIONS.filter((menu) => menu !== "login");
 
     if (!staticMenus.includes(activeMenu)) {
+      // 索引が来るまでは、親メニューかどうかが分からない
+      if (!pageIndex) return <div>Loading...</div>;
       return <ShowContent id={activeMenu} onNotFound={onContentNotFound} />;
     }
 
@@ -41,6 +50,17 @@ const Content: React.FC<ContentProps> = ({
         return null;
     }
   };
+
+  // 親メニューは本文が JSON なので、普通のページとしては出さない。
+  // カルーセルを画面の端まで見せるので、本文の最大幅（content-wrapper）にも入れない
+  const page = pageIndex?.byId.get(activeMenu);
+  if (page && pageIndex && parentMenuChildren(page) !== null) {
+    return (
+      <div className="content-container">
+        <ParentPage parent={page} pageIndex={pageIndex} onOpen={onMenuClick} />
+      </div>
+    );
+  }
 
   return (
     <div className="content-container">

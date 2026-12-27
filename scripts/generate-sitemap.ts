@@ -64,7 +64,9 @@ const index = buildPageIndex(contents);
 const entries: SitemapEntry[] = [];
 for (const content of contents) {
   if (content.id === defaultId) continue; // トップ（/）として下で足す
-  if (parentMenuChildren(content) !== null) continue; // 親メニューは開くだけでページではない
+  // 親メニューは子ページの一覧になる。公開中の子が無ければ中身が無いので載せない
+  const children = parentMenuChildren(content);
+  if (children && !children.some((id) => index.byId.has(id))) continue;
   entries.push({
     loc: `${SITE}/${pageQuery(pagePath(content.id, index))}`,
     lastmod: dateOnly(content.updatedAt),

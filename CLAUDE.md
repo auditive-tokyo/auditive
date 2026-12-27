@@ -95,7 +95,8 @@ flowchart LR
 - **認証**: Cognito User Pool（管理者のみ、セルフサインアップ無効）。フロントは Amplify 経由でトークンを取得し `/admin/*` 呼び出しに付与。
 - **ページの URL**: `/?p=<親メニューの slug>/<slug>`（親が無ければ `/?p=<slug>`、slug が無ければ ID）。デフォルトのページだけは `?p=` を付けずトップ（`/`）で表示する（`App.tsx` の `urlFor`）。パスにしないのは GitHub Pages が直接開いたパスを 404 で返すため。ページは**最後の区切りだけ**で特定するので slug はサイト全体で一意（Lambda が 409 で弾く）で、親を組み替えても古いリンクは開き、正しい URL に書き換わる。規則は `src/lib/pagePath.ts` と `content_crud/app.py` の2か所で同じにしておくこと。
 - **メニュー**: ヘッダーの下の帯に横並びで出し、1行に入りきらないときだけハンバーガー（引き出し）にする。項目数や画面幅では決めず、実際の幅を測る（`src/components/Menu/hooks/useFitsInOneRow.ts`）。下書き・ページの作成・並べ替え・ログアウトは引き出しにだけあるので、ログイン中はハンバーガーをいつでも出す。
-- **サイトマップ** `sitemap.xml` は `scripts/generate-sitemap.ts` が公開 API（`/contents` と `/site-config`）から作る。URL の組み立ては `src/lib/pagePath.ts` をそのまま使う（Node 22.18 以上で `.ts` をそのまま実行）。作るのは本番へのデプロイ時（`deploy.yml`）と毎日 03:00 JST（`sitemap.yml`、変わっていれば gh-pages に commit）。後者の API の URL はリポジトリの変数 `API_BASE_URL`。親メニューはページではないので載せない。
+- **親メニューのページ**: 親メニューを開くと、子ページをカルーセルで見せる（`src/components/Content/ParentPage/`）。画像は子ページの本文の最初の画像、説明は最初の段落を自動で使い（`src/lib/pagePreview.ts`）、画像が無ければページ名を書いたカードにする。アイキャッチを設定する機能は無い。
+- **サイトマップ** `sitemap.xml` は `scripts/generate-sitemap.ts` が公開 API（`/contents` と `/site-config`）から作る。URL の組み立ては `src/lib/pagePath.ts` をそのまま使う（Node 22.18 以上で `.ts` をそのまま実行）。作るのは本番へのデプロイ時（`deploy.yml`）と毎日 03:00 JST（`sitemap.yml`、変わっていれば gh-pages に commit）。後者の API の URL はリポジトリの変数 `API_BASE_URL`。親メニューは公開中の子ページがあれば載せる。
 - **公開一覧 `contents-list.json`** は本文を持たないが、親メニューには `isParentMenu` と `children` を載せる。親子の判定は本文の JSON を読むので、載せないとログインしていない訪問者に親メニューが普通のページに見える（2026-05〜12 はそうなっていた）。
 
 > 補足: S3 は読み取り高速化のためのレイヤーで、コンテンツの正 (source of truth) は DynamoDB。Lambda が書き込み時に両者を同期している。

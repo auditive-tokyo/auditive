@@ -179,12 +179,13 @@ interface NormalMenuProps {
   menuItems: MenuItem[];
   springs: SpringValues<MenuSpringProps>[];
   activeMenu: string;
-  handleMenuClick: (menu: string, isParent?: boolean) => void;
+  handleMenuClick: (menu: string) => void;
   isAuthenticated: boolean;
   logout: () => void;
   onDeleteMenuItem: (pageId: string) => Promise<boolean>;
   onCreateParentMenu?: (name: string) => Promise<boolean>;
   expandedParents: Set<string>;
+  onToggleParent: (parentId: string) => void;
   publishedPages: MenuItem[];
   /** ページ一覧を読み込めなかった（一覧の下に知らせる） */
   pagesLoadError?: boolean;
@@ -200,6 +201,7 @@ export const NormalMenu: React.FC<NormalMenuProps> = ({
   onDeleteMenuItem,
   onCreateParentMenu,
   expandedParents,
+  onToggleParent,
   publishedPages,
   pagesLoadError = false,
 }) => {
@@ -276,16 +278,26 @@ export const NormalMenu: React.FC<NormalMenuProps> = ({
       {menuItems.map((item, index) => (
         <React.Fragment key={item.name}>
           <AnimatedLi
-            onClick={item.isSeparator ? undefined : () => handleMenuClick(item.name, item.isParent)}
+            onClick={item.isSeparator ? undefined : () => handleMenuClick(item.name)}
             className={getMenuItemClassName(item)}
             style={springs[index]}
           >
             <div className="flex items-center justify-between w-full">
               <div className="flex items-center">
                 {item.isParent && (
-                  <span className="mr-2 text-gray-400 transform transition-transform">
+                  // 名前を押すと親のページを開くので、子の一覧の開閉は矢印だけで行う
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleParent(item.name);
+                    }}
+                    aria-expanded={expandedParents.has(item.name)}
+                    aria-label={`Pages in ${item.label}`}
+                    className="-my-2 -ml-3 px-3 py-2 text-gray-400 hover:text-white"
+                  >
                     {getExpandIcon(item.name)}
-                  </span>
+                  </button>
                 )}
                 <span>{item.label}</span>
               </div>
