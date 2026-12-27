@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { usePagePreviews } from "@/hooks/usePagePreviews";
 import {
   PageIndex,
   pagePath,
@@ -7,7 +8,6 @@ import {
 } from "@/lib/pagePath";
 import { Content } from "@/types";
 import { PageCarousel } from "./PageCarousel";
-import { usePagePreviews } from "./usePagePreviews";
 
 interface ParentPageProps {
   parent: Content;

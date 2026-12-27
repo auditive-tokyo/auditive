@@ -20,7 +20,7 @@ const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const STATIC_PAGES = new Set(["contact", "create"]);
 const RESERVED_SLUGS = new Set([...STATIC_PAGES, "login"]);
 
-const PAGE_PARAM = "p";
+export const PAGE_PARAM = "p";
 
 /** 前後のハイフンを取る（`/^-+|-+$/` は長い入力でバックトラックが重くなるので使わない）。 */
 const trimHyphens = (text: string): string => {

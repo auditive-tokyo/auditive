@@ -9,6 +9,13 @@ const BODIES: Record<string, string> = {
     "![ui](https://example.com/ui.png#w=50&align=center)",
   ].join("\n\n"),
   synth: "A synth without images.",
+  // サイトの中へのカード（url だけ）とリンク、外のサイトへのカードとリンク
+  music: [
+    "```linkcard\nurl: https://auditive.tokyo/?p=dsp/plugin\n```",
+    "```linkcard\nurl: https://auditive.tokyo/?p=dsp/plugin\ntitle: Own title\ndescription: Own text\n```",
+    "```linkcard\nurl: https://example.com/post\ntitle: Outside card\n```",
+    "[Inside link](/?p=synth) and [outside link](https://example.com/).",
+  ].join("\n\n"),
 };
 
 const publishedPage = (id: string, title: string) => ({
