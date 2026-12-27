@@ -58,18 +58,12 @@ export const Menu: React.FC<MenuProps> = ({ activeMenu, onMenuClick }) => {
 
   // Menu item click handler
   const handleMenuClick = useCallback(
-    (menu: string, isParent: boolean = false) => {
+    (menu: string) => {
       if (isReorderMode) return;
-
-      // 親メニューの場合は展開/折りたたみを切り替える
-      if (isParent) {
-        toggleParentExpansion(menu);
-      } else {
-        onMenuClick(menu);
-        setIsOpen(false);
-      }
+      onMenuClick(menu);
+      setIsOpen(false);
     },
-    [isReorderMode, onMenuClick, toggleParentExpansion],
+    [isReorderMode, onMenuClick],
   );
 
   // Toggle reorder mode
@@ -242,7 +236,6 @@ export const Menu: React.FC<MenuProps> = ({ activeMenu, onMenuClick }) => {
           fits={fits}
           isReady={isReady}
           items={publicItems}
-          publishedPages={publishedPages}
           activeMenu={activeMenu}
           onSelect={onMenuClick}
           pagesLoadError={pagesLoadError}
@@ -283,6 +276,7 @@ export const Menu: React.FC<MenuProps> = ({ activeMenu, onMenuClick }) => {
             onDeleteMenuItem={handleDeleteMenuItem}
             onCreateParentMenu={handleCreateParentMenu}
             expandedParents={expandedParents}
+            onToggleParent={toggleParentExpansion}
             publishedPages={publishedPages}
             pagesLoadError={pagesLoadError}
           />

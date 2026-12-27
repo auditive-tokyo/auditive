@@ -28,6 +28,13 @@ export const getContent = async (id: string): Promise<Content> => {
   };
 };
 
+/** 公開ページの本文（markdown）だけを取る。 */
+export const getContentBody = async (id: string): Promise<string> => {
+  const res = await fetch(`${BASE_URL}/contents/${id}`);
+  if (!res.ok) throw new Error(`Failed to fetch content: ${res.status}`);
+  return res.text();
+};
+
 export const getAllContents = async (): Promise<Content[]> => {
   const res = await fetch(`${BASE_URL}/contents`);
   if (!res.ok) throw new Error(`Failed to fetch contents: ${res.status}`);
