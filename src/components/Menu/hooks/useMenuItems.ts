@@ -38,9 +38,12 @@ export const useMenuItems = (isAuthenticated: boolean, isAuthLoading: boolean = 
   const [dynamicPages, setDynamicPages] = useState<MenuItem[]>([]);
   // ページ一覧を読み込めなかった（メニューにページが出ない理由を見せるため）
   const [pagesLoadError, setPagesLoadError] = useState(false);
+  // ページ一覧の最初の読み込みが終わった（失敗も含む）
+  const [pagesSettled, setPagesSettled] = useState(false);
 
   // サイト設定フックを使用
   const {
+    isLoading: isSettingsLoading,
     menuOrder: customOrder,
     defaultPageId: dbDefaultPageId,
     setMenuOrder: setDbMenuOrder,
@@ -103,6 +106,8 @@ export const useMenuItems = (isAuthenticated: boolean, isAuthLoading: boolean = 
       } catch (error) {
         console.error("Error fetching pages:", error);
         setPagesLoadError(true);
+      } finally {
+        setPagesSettled(true);
       }
     };
 
@@ -366,6 +371,7 @@ export const useMenuItems = (isAuthenticated: boolean, isAuthLoading: boolean = 
 
   return {
     menuItems,
+    isReady: pagesSettled && !isSettingsLoading, // 項目と並び順がそろった
     pagesLoadError,
     orderedPublishedPages,
     publishedPages, // publishedPagesも返す

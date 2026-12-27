@@ -15,7 +15,7 @@ const MainContent: React.FC<MainContentProps> = ({
 }) => {
   return (
     <main className="relative min-h-screen">
-      <div className="relative w-full min-h-screen pt-[60px] overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+      <div className="relative w-full min-h-screen pt-8 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
         <Content
           activeMenu={activeMenu}
           onContentNotFound={onContentNotFound}
