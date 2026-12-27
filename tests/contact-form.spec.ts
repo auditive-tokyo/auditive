@@ -15,8 +15,10 @@ async function clickSendAndCaptureDialog(page: Page): Promise<string> {
 
 async function fillContactForm(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: "Open menu" }).click();
-  await page.getByText("Contact").click();
+  await page
+    .getByRole("navigation")
+    .getByRole("button", { name: "Contact" })
+    .click();
   await page.getByRole("textbox", { name: "Name:" }).fill("test");
   await page.getByRole("textbox", { name: "Email:" }).fill("test@test.com");
   await page.getByRole("textbox", { name: "Message:" }).fill("test message");

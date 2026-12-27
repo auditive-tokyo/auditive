@@ -4,6 +4,8 @@ import { useAuth } from "@/auth/AuthContext";
 import { DropResult } from "@hello-pangea/dnd";
 import { MenuProps, MenuItem } from "./types";
 import { useMenuItems } from "./hooks/useMenuItems";
+import { useFitsInOneRow } from "./hooks/useFitsInOneRow";
+import { HorizontalMenu } from "./components/HorizontalMenu";
 import { MenuToggle } from "./components/MenuToggle";
 import { MenuHeader } from "./components/MenuHeader";
 import { NormalMenu } from "./components/NormalMenu";
@@ -21,6 +23,7 @@ export const Menu: React.FC<MenuProps> = ({ activeMenu, onMenuClick }) => {
 
   const {
     menuItems,
+    isReady,
     pagesLoadError,
     orderedPublishedPages,
     publishedPages, // publishedPagesもエクスポートする
@@ -32,6 +35,13 @@ export const Menu: React.FC<MenuProps> = ({ activeMenu, onMenuClick }) => {
     addChildToParent,
     removeChildFromParent,
   } = useMenuItems(isAuthenticated, isAuthLoading);
+
+  const { containerRef, listRef, fits } = useFitsInOneRow();
+
+  // 横並びに出すのは訪問者にも見える項目だけ。下書きやページの作成は引き出しに置く
+  const publicItems = menuItems.filter(
+    (item) => item.name !== "create" && !item.isDraft,
+  );
 
   // 親メニューの展開/折りたたみを切り替える関数
   const toggleParentExpansion = useCallback((parentId: string) => {
@@ -210,13 +220,38 @@ export const Menu: React.FC<MenuProps> = ({ activeMenu, onMenuClick }) => {
   );
 
   return (
-    // スマホではヘッダーのキャッチコピーが2行になり、120px だと重なるのでその下まで下げる
-    <nav className="fixed top-[168px] md:top-[120px] left-4 z-50">
-      <MenuToggle isOpen={isOpen} onClick={() => setIsOpen(!isOpen)} />
+    // 引き出しが fixed なので、ここに transform や backdrop-filter を付けないこと
+    // （引き出しの基準が画面ではなくこの帯になってしまう）
+    <nav className="sticky top-0 z-50 border-b border-white/10 bg-[#1f1f1f]">
+      <div className="mx-auto flex h-12 max-w-[1100px] items-center px-2 sm:px-6">
+        {/* 管理者は並べ替えやログアウトに引き出しが要るので、いつでも出す。
+            訪問者には入りきらないときだけ、見えなくした横並びの上に重ねて出す
+            （場所を取らせると、出したことで測る幅が変わってしまう） */}
+        {(isAuthenticated || !fits) && (
+          <div
+            className={`${isAuthenticated ? "shrink-0" : "absolute left-2 z-10"} ${
+              isOpen ? "invisible" : "" // 引き出しの後ろに透けないように
+            }`}
+          >
+            <MenuToggle isOpen={isOpen} onClick={() => setIsOpen(!isOpen)} />
+          </div>
+        )}
+        <HorizontalMenu
+          containerRef={containerRef}
+          listRef={listRef}
+          fits={fits}
+          isReady={isReady}
+          items={publicItems}
+          publishedPages={publishedPages}
+          activeMenu={activeMenu}
+          onSelect={onMenuClick}
+          pagesLoadError={pagesLoadError}
+        />
+      </div>
 
       <div
-        className={`fixed top-0 left-0 h-full w-[400px] bg-black/85 transition-transform duration-300 ${
-          isOpen ? "translate-x-0" : "-translate-x-full"
+        className={`fixed top-0 left-0 z-20 h-full w-[400px] max-w-full bg-black/95 transition-[transform,visibility] duration-300 ${
+          isOpen ? "translate-x-0" : "invisible -translate-x-full"
         }`}
       >
         <MenuHeader
