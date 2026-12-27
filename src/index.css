@@ -30,6 +30,12 @@
   @apply font-sans text-lg text-white text-left;
 }
 
+/* typography プラグインが文中のコードの前後に付ける「`」を消す */
+.prose code::before,
+.prose code::after {
+  content: none;
+}
+
 .prose p {
   @apply text-lg text-white;
 }
