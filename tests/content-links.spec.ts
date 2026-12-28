@@ -60,3 +60,20 @@ test("links to other sites open in a new tab", async ({ page }) => {
     );
   }
 });
+
+test("video loads the player only after it is clicked", async ({ page }) => {
+  await page.route("https://www.youtube-nocookie.com/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "player" }),
+  );
+  await expect(page.locator("iframe")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Play My Short" }).click();
+  await expect(page.locator("iframe")).toHaveAttribute(
+    "src",
+    /^https:\/\/www\.youtube-nocookie\.com\/embed\/4G1fH4XLiQw\?/,
+  );
+  // CSP に止められずに読み込めている
+  await expect(
+    page.frameLocator("iframe").getByText("player"),
+  ).toBeVisible();
+});

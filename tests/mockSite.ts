@@ -14,6 +14,7 @@ const BODIES: Record<string, string> = {
     "```linkcard\nurl: https://auditive.tokyo/?p=dsp/plugin\n```",
     "```linkcard\nurl: https://auditive.tokyo/?p=dsp/plugin\ntitle: Own title\ndescription: Own text\n```",
     "```linkcard\nurl: https://example.com/post\ntitle: Outside card\n```",
+    "```video\nurl: https://youtube.com/shorts/4G1fH4XLiQw?si=abc\ntitle: My Short\n```",
     "[Inside link](/?p=synth) and [outside link](https://example.com/).",
   ].join("\n\n"),
 };
