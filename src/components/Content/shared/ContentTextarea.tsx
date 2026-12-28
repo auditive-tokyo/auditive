@@ -2,6 +2,7 @@ import React, { useContext, useEffect, useRef, useState } from "react";
 import { fetchLinkPreview, uploadImage } from "@/api/Content";
 import { checkForH1 } from "./markdownComponents";
 import { buildLinkCardBlock, LinkCardData } from "./linkCardFormat";
+import { buildVideoBlock, fetchVideoInfo, parseVideoUrl } from "./videoFormat";
 import { SiteLinksContext } from "./SiteLinksContext";
 import { altFromFileName, isUploadableImage, prepareImage } from "./prepareImage";
 
@@ -52,7 +53,7 @@ const uploadPlaceholder = () => `[Uploading image ${++uploadSeq}...]`;
 /**
  * 本文（markdown）の入力欄。
  * - URL だけを貼ると、そのまま入力したうえで「ブログカードにする / リンクのまま」を
- *   選ぶバーを出す。何もしなければ今まで通り URL のまま（表示ではリンクになる）。
+ *   選ぶバーを出す（YouTube なら「動画にする」も）。何もしなければ今まで通り URL のまま（表示ではリンクになる）。
  * - 画像はドラッグ&ドロップ・貼り付け・「Add image」ボタンでアップロードし、
  *   カーソルの位置に `![](URL)` を入れる。
  */
@@ -219,19 +220,38 @@ const ContentTextarea: React.FC<ContentTextareaProps> = ({
       setNotice("Could not fetch the page. The card shows the URL only.");
     }
 
+    replacePasted(pasted, buildLinkCardBlock(card));
+  };
+
+  const convertToVideo = async () => {
+    const video = pasted && parseVideoUrl(pasted.url);
+    if (!video) return;
+    setIsFetching(true);
+    let info = { ...video, title: "" };
+    try {
+      info = await fetchVideoInfo(video);
+    } catch (error) {
+      console.error("Error fetching video info:", error);
+      setNotice("Could not read the video title. You can add a title: line.");
+    }
+    replacePasted(pasted, buildVideoBlock(info, info.title));
+  };
+
+  /** 貼った URL をブロックに置き換えて、バーを閉じる。 */
+  const replacePasted = ({ url, start }: PastedUrl, block: string) => {
     // 取っているあいだに本文が変わっていても、貼った URL を見つけて置き換える
     const current = valueRef.current;
     const at =
-      current.slice(pasted.start, pasted.start + url.length) === url
-        ? pasted.start
+      current.slice(start, start + url.length) === url
+        ? start
         : current.indexOf(url);
     if (at >= 0) {
       const before = current.slice(0, at);
       const after = current.slice(at + url.length);
-      // カードは独立した行にする
+      // ブロックは独立した行にする
       const lead = before === "" || before.endsWith("\n") ? "" : "\n";
       const trail = after.startsWith("\n") ? "" : "\n";
-      onChange(before + lead + buildLinkCardBlock(card) + trail + after);
+      onChange(before + lead + block + trail + after);
     }
     setIsFetching(false);
     setPasted(null);
@@ -313,6 +333,16 @@ const ContentTextarea: React.FC<ContentTextareaProps> = ({
           <span className="min-w-0 flex-1 truncate text-gray-300">
             Pasted a URL: {activePaste.url}
           </span>
+          {parseVideoUrl(activePaste.url) && (
+            <button
+              type="button"
+              onClick={convertToVideo}
+              disabled={isFetching}
+              className="rounded bg-cyan-500 px-3 py-1 text-white disabled:bg-gray-600"
+            >
+              Video
+            </button>
+          )}
           <button
             type="button"
             onClick={convertToCard}

@@ -97,6 +97,7 @@ flowchart LR
 - **メニュー**: ヘッダーの下の帯に横並びで出し、1行に入りきらないときだけハンバーガー（引き出し）にする。項目数や画面幅では決めず、実際の幅を測る（`src/components/Menu/hooks/useFitsInOneRow.ts`）。下書き・ページの作成・並べ替え・ログアウトは引き出しにだけあるので、ログイン中はハンバーガーをいつでも出す。
 - **親メニューのページ**: 親メニューを開くと、子ページをカルーセルで見せる（`src/components/Content/ParentPage/`）。画像は子ページの本文の最初の画像、説明は最初の段落を自動で使い（`src/lib/pagePreview.ts`）、画像が無ければページ名を書いたカードにする。アイキャッチを設定する機能は無い。
 - **本文のリンク**: 外のサイトは新しいタブ、`auditive.tokyo` の中は今のタブで開き、ページなら読み込み直さずに切り替える（`src/components/Content/shared/ContentLink.tsx`）。編集画面の Preview だけは、保存していない内容が消えないように、どれも新しいタブで開く。`linkcard` で自分のページを指すときは `url` だけでよく、書いていない画像・タイトル・説明はカルーセルと同じ規則でそのページから補う（`LinkCard.tsx`）。
+- **動画**: 管理画面で YouTube の URL を貼って「Video」を選ぶと、本文に ` ```video ` ブロック（`url` と `title`）が入る。表示はサムネイルだけで、押したらその場で `youtube-nocookie.com` のプレーヤーに切り替える（`VideoCard.tsx`）。縦長か横長かは URL の形（`/shorts/` か）で決まる。Instagram と TikTok は未対応（サムネイルの URL に期限があるため）。`index.html` の CSP の `frame-src` にプレーヤー、`connect-src` にタイトルを取る先を入れてある。
 - **サイトマップ** `sitemap.xml` は `scripts/generate-sitemap.ts` が公開 API（`/contents` と `/site-config`）から作る。URL の組み立ては `src/lib/pagePath.ts` をそのまま使う（Node 22.18 以上で `.ts` をそのまま実行）。作るのは本番へのデプロイ時（`deploy.yml`）と毎日 03:00 JST（`sitemap.yml`、変わっていれば gh-pages に commit）。後者の API の URL はリポジトリの変数 `API_BASE_URL`。親メニューは公開中の子ページがあれば載せる。
 - **公開一覧 `contents-list.json`** は本文を持たないが、親メニューには `isParentMenu` と `children` を載せる。親子の判定は本文の JSON を読むので、載せないとログインしていない訪問者に親メニューが普通のページに見える（2026-05〜12 はそうなっていた）。
 
