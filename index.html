@@ -2,6 +2,21 @@
 <html lang="en">
 
 <head>
+  <!-- メールのリンクのトークン（#t=… / #news=…）を、Google アナリティクスが URL を読む前に
+       sessionStorage に移して URL から消す。読むのは src/lib/downloadLink.ts -->
+  <script>
+    (function () {
+      function takeDownloadLink() {
+        if (!/^#(t|news)=/.test(location.hash)) return;
+        try {
+          sessionStorage.setItem('dsp-link', location.hash);
+        } catch (e) { /* 保存できない設定なら、登録フォームが出る */ }
+        history.replaceState(null, '', location.pathname + location.search);
+      }
+      takeDownloadLink();
+      addEventListener('popstate', takeDownloadLink);
+    })();
+  </script>
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-NWPM86JM40"></script>
   <script>
@@ -37,11 +52,11 @@
   <meta name="keywords" content="Tokyo Drum&Bass, Japan Drum&Bass, Minimal, Dark, Experimental, Bass Heavy" />
   <meta name="description"
     content="Discover the best of Tokyo Drum&Bass, Japan Drum&Bass, Minimal, Dark, Experimental, and Bass Heavy music." />
-  <script type="module" crossorigin src="./assets/index-DkFCut5P.js"></script>
+  <script type="module" crossorigin src="./assets/index-2Fipu_Fx.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-BLXQ4ufn.js">
   <link rel="modulepreload" crossorigin href="./assets/vendor-react-CIzPf-fh.js">
   <link rel="modulepreload" crossorigin href="./assets/vendor-amplify-BrMYtDcn.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-krlQIuG6.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-YFeRwGeA.css">
 </head>
 
 <body>
