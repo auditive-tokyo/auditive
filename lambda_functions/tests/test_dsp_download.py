@@ -233,6 +233,12 @@ def test_mail_interval_per_address(site):
     assert len(site.mails) == 3
 
 
+def test_mail_interval_is_separate_for_each_product(site):
+    for product in ('boombaby', 'dawcast', 'boombaby', 'dawcast'):
+        assert site.register(product=product)[0] == 200
+    assert [mail['productName'] for mail in site.mails] == ['BoomBaby', 'DawCast']
+
+
 def test_hourly_mail_limit_does_not_stop_registration(site):
     for i in range(45):
         assert site.register(f'user{i}@example.com', ip=f'192.0.2.{i}')[0] == 200
