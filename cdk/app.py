@@ -6,6 +6,7 @@ import aws_cdk as cdk
 from lambda_stack import LambdaStack
 from apigw_stack import ApiGwStack
 from media_stack import MediaStack
+from dsp_stack import DspStack
 
 app = cdk.App()
 
@@ -33,5 +34,7 @@ apigw_stack = ApiGwStack(
     env=env,
 )
 apigw_stack.add_dependency(lambda_stack)
+
+DspStack(app, "auditive-dsp", env=env)
 
 app.synth()
