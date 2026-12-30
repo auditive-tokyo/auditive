@@ -6,7 +6,7 @@
 登録用のテーブル（pk / sk）:
     EMAIL#<アドレス> / PRODUCT#<製品>     登録。最後の利用から3年で消える
     EMAIL#<アドレス> / TOKEN#<ハッシュ>   その人のトークンの一覧（削除を頼まれたときに要る）
-    EMAIL#<アドレス> / MAIL               最後にメールを送った日時
+    EMAIL#<アドレス> / MAIL#<製品>        その製品のメールを最後に送った日時
     TOKEN#<ハッシュ> / TOKEN              トークンから登録を引く
 トークンそのものは保存しない。1人がいくつでも持てるので、もう一度登録しても
 前のリンクは使える。
@@ -24,7 +24,7 @@ from botocore.config import Config
 from botocore.exceptions import ClientError
 
 # 扱う製品。S3 のフォルダの名前 → 表示名。画面側（src/lib/dspProducts.ts）と合わせる
-PRODUCTS = {'boombaby': 'BoomBaby'}
+PRODUCTS = {'boombaby': 'BoomBaby', 'dawcast': 'DawCast'}
 
 REGISTRATIONS_TABLE = os.environ['REGISTRATIONS_TABLE']
 RATE_LIMIT_TABLE = os.environ['RATE_LIMIT_TABLE']
@@ -36,7 +36,7 @@ DAY = 24 * 60 * 60
 TOKEN_LIFETIME = 365 * DAY
 REGISTRATION_LIFETIME = 3 * 365 * DAY  # プライバシーポリシーに書いてある期間
 LINK_LIFETIME = 5 * 60
-MAIL_INTERVAL = 10 * 60  # 同じアドレスへのメールの間隔
+MAIL_INTERVAL = 10 * 60  # 同じアドレスに同じ製品のメールを送る間隔
 
 # 回数の制限: (名前, 回数, 秒)
 REGISTER_LIMIT = ('download', 5, 10 * 60)
@@ -235,15 +235,15 @@ def _save_registration(email, product, wants_news):
 
 # ── メール ────────────────────────────────────────────────────────────
 
-def _may_send_mail(email):
-    """同じアドレスには間隔を空け、全体でも1時間の数を抑える。"""
+def _may_send_mail(email, product):
+    """同じアドレスには製品ごとに間隔を空け、全体でも1時間の数を抑える。"""
     now = _now()
     try:
         _dynamodb.put_item(
             TableName=REGISTRATIONS_TABLE,
             Item={
                 'pk': {'S': f'EMAIL#{email}'},
-                'sk': {'S': 'MAIL'},
+                'sk': {'S': f'MAIL#{product}'},
                 'sent_at': {'N': str(now)},
                 'expires_at': {'N': str(now + DAY)},
             },
@@ -263,7 +263,7 @@ def _may_send_mail(email):
 def _request_mail(email, product, download_token, news_token):
     """別の Lambda に頼んで、終わりを待たない。送れなくても登録は成功させる。"""
     try:
-        if not _may_send_mail(email):
+        if not _may_send_mail(email, product):
             return
         _lambda.invoke(
             FunctionName=MAIL_FUNCTION,

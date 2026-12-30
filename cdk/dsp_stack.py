@@ -51,6 +51,7 @@ class DspStack(Stack):
         )
 
         self._add_release_role("BoomBaby", product="boombaby", repository="BoomBaby")
+        self._add_release_role("DawCast", product="dawcast", repository="DawCast")
 
         self.download_fn = self._create_functions()
 
