@@ -3,6 +3,8 @@ import MarkdownImage from "./MarkdownImage";
 import ContentLink from "./ContentLink";
 import LinkCard from "./LinkCard";
 import VideoCard from "./VideoCard";
+import DownloadForm from "../Download/DownloadForm";
+import { DOWNLOAD_LANGUAGE, parseDownloadBlock } from "./downloadFormat";
 import { LINK_CARD_LANGUAGE, parseLinkCard } from "./linkCardFormat";
 import { parseVideoBlock, VIDEO_LANGUAGE } from "./videoFormat";
 
@@ -39,7 +41,7 @@ export const markdownComponents = {
     return <p>{children}</p>;
   },
 
-  // <pre>レベルでmermaid・ブログカード・動画をインターセプト → <pre>ラッパーなしで直接返す
+  // <pre>レベルでmermaid・ブログカード・動画・ダウンロードのフォームをインターセプト → <pre>ラッパーなしで直接返す
   pre: ({ children }: { children?: React.ReactNode }) => {
     const child = React.Children.toArray(children)[0];
     if (React.isValidElement(child)) {
@@ -57,6 +59,10 @@ export const markdownComponents = {
       if (className === `language-${VIDEO_LANGUAGE}`) {
         const video = parseVideoBlock(source);
         if (video) return <VideoCard video={video} />;
+      }
+      if (className === `language-${DOWNLOAD_LANGUAGE}`) {
+        const product = parseDownloadBlock(source);
+        if (product) return <DownloadForm product={product} />;
       }
       if (className === "language-mermaid") {
         const chart = source;

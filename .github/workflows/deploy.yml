@@ -62,7 +62,9 @@ jobs:
             --no-fail-on-empty-changeset \
             --parameters auditive-lambda:SenderEmail="$CONTACT_EMAIL" \
             --parameters auditive-lambda:ReceiverEmail="$CONTACT_EMAIL" \
-            --parameters auditive-lambda:ZohoAppPassword="$ZOHO_PASSWORD"
+            --parameters auditive-lambda:ZohoAppPassword="$ZOHO_PASSWORD" \
+            --parameters auditive-dsp:SenderEmail="$CONTACT_EMAIL" \
+            --parameters auditive-dsp:ZohoAppPassword="$ZOHO_PASSWORD"
 
       - name: Get API GW outputs
         run: |

@@ -26,15 +26,18 @@ lambda_stack = LambdaStack(
 )
 lambda_stack.add_dependency(media_stack)
 
+dsp_stack = DspStack(app, "auditive-dsp", env=env)
+dsp_stack.add_dependency(lambda_stack)
+
 apigw_stack = ApiGwStack(
     app,
     "auditive-apigw",
     contact_form_fn=lambda_stack.contact_form_fn,
     content_crud_fn=lambda_stack.content_crud_fn,
+    dsp_download_fn=dsp_stack.download_fn,
     env=env,
 )
 apigw_stack.add_dependency(lambda_stack)
-
-DspStack(app, "auditive-dsp", env=env)
+apigw_stack.add_dependency(dsp_stack)
 
 app.synth()

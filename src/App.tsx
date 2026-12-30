@@ -26,6 +26,12 @@ const SECRET_LOGIN_HASH = "#fxxking-login";
 
 const STATIC_MENUS = new Set(VALID_MENU_OPTIONS.filter((m) => m !== "login"));
 
+const STATIC_TITLES: Record<string, string> = {
+  contact: "Contact",
+  download: "Download",
+  privacy: "Privacy Policy",
+};
+
 const currentUrl = () =>
   globalThis.location.pathname + globalThis.location.search;
 
@@ -108,9 +114,7 @@ const AppContent: React.FC = () => {
   // ブラウザのタブのタイトル
   useEffect(() => {
     const title =
-      activeMenu === "contact"
-        ? "Contact"
-        : pageIndex?.byId.get(activeMenu)?.title;
+      STATIC_TITLES[activeMenu] ?? pageIndex?.byId.get(activeMenu)?.title;
     document.title = title ? `${title} | AUDITIVE` : "AUDITIVE";
   }, [activeMenu, pageIndex]);
 
@@ -186,8 +190,8 @@ const AppContent: React.FC = () => {
       <Menu activeMenu={activeMenu} onMenuClick={handleMenuClick} />
       <SiteLinksContext.Provider value={siteLinks}>
         {renderContent()}
+        <Footer />
       </SiteLinksContext.Provider>
-      <Footer />
     </div>
   );
 };

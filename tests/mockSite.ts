@@ -8,7 +8,7 @@ const BODIES: Record<string, string> = {
     "A **crunchy** [plugin](https://example.com).",
     "![ui](https://example.com/ui.png#w=50&align=center)",
   ].join("\n\n"),
-  synth: "A synth without images.",
+  synth: "A synth without images.\n\n```download\nproduct: boombaby\n```",
   // サイトの中へのカード（url だけ）とリンク、外のサイトへのカードとリンク
   music: [
     "```linkcard\nurl: https://auditive.tokyo/?p=dsp/plugin\n```",

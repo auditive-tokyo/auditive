@@ -22,7 +22,7 @@ import type { Content, SiteConfig } from "../src/types/index.ts";
 const SITE = "https://auditive.tokyo";
 
 // ページ一覧に載らない、メニューから開けるページ
-const STATIC_PAGES = ["contact"];
+const STATIC_PAGES = ["contact", "privacy"];
 
 interface SitemapEntry {
   loc: string;
