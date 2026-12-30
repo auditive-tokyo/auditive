@@ -46,6 +46,7 @@ class ApiGwStack(Stack):
         construct_id: str,
         contact_form_fn: aws_lambda.IFunction,
         content_crud_fn: aws_lambda.IFunction,
+        dsp_download_fn: aws_lambda.IFunction,
         **kwargs,
     ) -> None:
         super().__init__(scope, construct_id, **kwargs)
@@ -203,6 +204,14 @@ class ApiGwStack(Stack):
         # ── /contact ─── POST → Lambda contact_form ───────────────────────────
         contact_resource = api.root.add_resource("contact")
         contact_resource.add_method("POST", contact_integration)
+
+        # ── /downloads ─── POST → Lambda dsp_download ─────────────────────────
+        # トークンは URL に出さないように、どれも POST の本文で受け取る
+        downloads_integration = apigw.LambdaIntegration(dsp_download_fn)
+        downloads_resource = api.root.add_resource("downloads")
+        downloads_resource.add_method("POST", downloads_integration)
+        for name in ("info", "link", "news"):
+            downloads_resource.add_resource(name).add_method("POST", downloads_integration)
 
         # ── /admin ───────────────────────────────────────────────────────────
         admin_resource = api.root.add_resource("admin")

@@ -1,9 +1,14 @@
 from aws_cdk import (
+    aws_dynamodb as dynamodb,
     aws_iam as iam,
+    aws_lambda as aws_lambda,
+    aws_logs as logs,
     aws_s3 as s3,
+    Duration,
     Stack,
     RemovalPolicy,
     CfnOutput,
+    CfnParameter,
 )
 from constructs import Construct
 
@@ -14,7 +19,7 @@ GITHUB_OWNER = "auditive-tokyo"
 
 
 class DspStack(Stack):
-    """DSP 製品（プラグイン）の配布ファイルの置き場所と、そこに上げるための権限。
+    """DSP 製品（プラグイン）の配布。ファイルの置き場所・上げるための権限・登録と配布の Lambda。
 
     置き方:
         <製品>/<バージョン>/<ファイル名>
@@ -22,6 +27,9 @@ class DspStack(Stack):
 
     ファイルを上げるのは各製品のリポジトリのリリース処理（GitHub Actions）で、
     製品ごとに、自分のフォルダに書くことだけができるロールを引き受ける。
+
+    配るのは `download` Lambda（API は ApiGwStack の `/downloads`）。メールアドレスを
+    登録した人に、5分間だけ有効な署名付き URL を出す。
     """
 
     def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
@@ -43,6 +51,97 @@ class DspStack(Stack):
         )
 
         self._add_release_role("BoomBaby", product="boombaby", repository="BoomBaby")
+
+        self.download_fn = self._create_functions()
+
+    def _create_functions(self) -> aws_lambda.Function:
+        sender_email = CfnParameter(
+            self, "SenderEmail",
+            type="String",
+            description="Sender email address for download links",
+        )
+        zoho_app_password = CfnParameter(
+            self, "ZohoAppPassword",
+            type="String",
+            description="Zoho app password for email",
+            no_echo=True,
+        )
+
+        # キーの使い方は lambda_functions/dsp_download/app.py の先頭にある
+        registrations = dynamodb.Table(
+            self, "RegistrationsTable",
+            table_name="auditive-dsp-registrations",
+            billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
+            partition_key=dynamodb.Attribute(name="pk", type=dynamodb.AttributeType.STRING),
+            sort_key=dynamodb.Attribute(name="sk", type=dynamodb.AttributeType.STRING),
+            time_to_live_attribute="expires_at",
+            # 保存期間（35日）はプライバシーポリシーに書いてあるので、変えたら直す
+            point_in_time_recovery_specification=dynamodb.PointInTimeRecoverySpecification(
+                point_in_time_recovery_enabled=True,
+                recovery_period_in_days=35,
+            ),
+            removal_policy=RemovalPolicy.RETAIN,
+        )
+
+        # メールを送るほうは、データベースにも S3 にも触れない
+        mail_fn = self._python_function(
+            "Mail", "auditive-dsp-mail", "dsp_mail",
+            timeout=Duration.seconds(30),
+            retry_attempts=1,  # 裏での呼び出しに失敗したときのやり直し
+            environment={
+                "SENDER_EMAIL": sender_email.value_as_string,
+                "APP_PASSWORD": zoho_app_password.value_as_string,
+            },
+        )
+
+        # auditive-lambda スタックのテーブル。問い合わせフォームとはキーの頭で分ける
+        rate_limit = dynamodb.Table.from_table_name(
+            self, "RateLimitTableRef", "auditive-rate-limit"
+        )
+        download_fn = self._python_function(
+            "Download", "auditive-dsp-download", "dsp_download",
+            timeout=Duration.seconds(15),
+            environment={
+                "REGISTRATIONS_TABLE": registrations.table_name,
+                "RATE_LIMIT_TABLE": rate_limit.table_name,
+                "DOWNLOADS_BUCKET": self.bucket.bucket_name,
+                "MAIL_FUNCTION": mail_fn.function_name,
+            },
+        )
+        registrations.grant(
+            download_fn, "dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"
+        )
+        rate_limit.grant(download_fn, "dynamodb:UpdateItem")
+        mail_fn.grant_invoke(download_fn)
+        # bucket.grant_read は一覧の権限も付けるので使わない
+        download_fn.add_to_role_policy(
+            iam.PolicyStatement(
+                actions=["s3:GetObject"],
+                resources=[self.bucket.arn_for_objects("*")],
+            )
+        )
+        return download_fn
+
+    def _python_function(
+        self, id_prefix: str, name: str, folder: str, **kwargs
+    ) -> aws_lambda.Function:
+        return aws_lambda.Function(
+            self, f"{id_prefix}Function",
+            function_name=name,
+            runtime=aws_lambda.Runtime.PYTHON_3_13,
+            handler="app.lambda_handler",
+            code=aws_lambda.Code.from_asset(
+                f"../lambda_functions/{folder}", exclude=["__pycache__"]
+            ),
+            memory_size=256,
+            log_group=logs.LogGroup(
+                self, f"{id_prefix}LogGroup",
+                log_group_name=f"/aws/lambda/{name}",
+                retention=logs.RetentionDays.ONE_MONTH,
+                removal_policy=RemovalPolicy.DESTROY,
+            ),
+            **kwargs,
+        )
 
     def _add_release_role(self, id_prefix: str, product: str, repository: str) -> iam.Role:
         """製品のリリース処理が使うロール `auditive-<製品>-release` を作る。

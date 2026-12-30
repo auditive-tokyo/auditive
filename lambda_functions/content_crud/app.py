@@ -32,7 +32,7 @@ CONTENT_TYPE_JSON = 'application/json'
 # （フロントの `src/lib/pagePath.ts` と同じ規則）。
 SLUG_PATTERN = re.compile(r'^[a-z0-9]+(?:-[a-z0-9]+)*$')
 SLUG_MAX_LENGTH = 64
-RESERVED_SLUGS = {'contact', 'create', 'login'}
+RESERVED_SLUGS = {'contact', 'create', 'download', 'login', 'privacy'}
 
 ALLOWED_ORIGINS = [
     'https://auditive-tokyo.github.io',

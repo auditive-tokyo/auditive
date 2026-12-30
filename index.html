@@ -2,6 +2,21 @@
 <html lang="en">
 
 <head>
+  <!-- メールのリンクのトークン（#t=… / #news=…）を、Google アナリティクスが URL を読む前に
+       sessionStorage に移して URL から消す。読むのは src/lib/downloadLink.ts -->
+  <script>
+    (function () {
+      function takeDownloadLink() {
+        if (!/^#(t|news)=/.test(location.hash)) return;
+        try {
+          sessionStorage.setItem('dsp-link', location.hash);
+        } catch (e) { /* 保存できない設定なら、登録フォームが出る */ }
+        history.replaceState(null, '', location.pathname + location.search);
+      }
+      takeDownloadLink();
+      addEventListener('popstate', takeDownloadLink);
+    })();
+  </script>
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-NWPM86JM40"></script>
   <script>

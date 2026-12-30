@@ -92,6 +92,14 @@ flowchart LR
 - **管理者書き込み**: フロント（Cognito 認証）→ API Gateway `/admin/*` → `content_crud` Lambda → **DynamoDB（正）** に保存し、**S3 へ write-through**（`contents/{id}.md` と一覧 `contents-list.json`）。
 - **画像**: 置き場所は `auditive-media` スタック（`cdk/media_stack.py`）の非公開バケットで、配信は CloudFront（OAC）。管理画面で画像をドロップ・貼り付け・「Add image」すると、ブラウザで長い辺 2000px の WebP に縮めて（EXIF も消える。GIF はそのまま）、`/admin/image-upload`（Cognito 必須）で `content_crud` から署名付き POST をもらい、S3 に直接上げる。本文には CloudFront の URL で `![](...)` が入る。SVG は受け付けない。上限 10MB。`index.html` の CSP の `connect-src` に S3 のエンドポイントを入れてある。本文から消した画像は S3 に残る（掃除はしない）。大きさと配置は URL の後ろに `#w=30&sw=100&align=center`（`w` は本文の幅に対する %、`sw` は 640px 未満のスマホでの %で、無ければ `w` と同じ。配置は left / center / right で PC とスマホ共通、文章は回り込ませない）で残し、管理画面の Preview で画像をクリックして、PC / SP を切り替えながら、つまみのドラッグとボタンで変える（`src/components/Content/shared/imageLayout.ts`、`EditableImage.tsx`）。
 - **DSP 製品の配布ファイル**: `auditive-dsp` スタック（`cdk/dsp_stack.py`）の非公開バケット `auditive-dsp-downloads` に、`<製品>/<バージョン>/<ファイル名>` と `<製品>/latest.json`（最新版の情報）の形で置く。上げるのは各製品のリポジトリのリリース処理で、OIDC で `auditive-<製品>-release` ロールを引き受ける（自分のフォルダへの `s3:PutObject` だけ）。製品を足すときは `_add_release_role` を1行足し、そのリポジトリの環境 `release` を `release` ブランチ限定にしておく。
+- **DSP 製品の登録とダウンロード**: 製品ページの本文に ` ```download ` ブロック（`product: boombaby`）を書くと登録フォームが出る。登録すると `/?p=download`（ダウンロードページ）に移り、同じページのリンクをメールでも送る。ボタンを押すたびに `dsp_download` Lambda が `latest.json` を読み、5分間有効の S3 の署名付き URL を返す。
+  - **メールアドレスとトークンはログに出さない**（例外の中身にも入るので、種類だけを書く）。トークンは URL の `#` の後ろに入れ、`index.html` の先頭のスクリプトが Google アナリティクスより先に `sessionStorage` へ移して消す。
+  - お知らせの希望は、メールにだけ入れた別のトークンで、ページのボタンを押して確認するまで有効にしない（`news_confirmed_at`）。お知らせを送るときは、これがある人だけに送る。
+  - 登録用のテーブル `auditive-dsp-registrations` のキーは `lambda_functions/dsp_download/app.py` の先頭にある。削除を頼まれたら `EMAIL#<アドレス>` を Query して、その項目と、`TOKEN#…` の項目が指すトークンを消す。
+  - メールは `dsp_mail` Lambda が Zoho から送る。無料プランの上限（1時間に 50〜500 通で変動）があるので、1時間に 40 通で止めている。止まっても登録とダウンロードはできる。
+  - 製品を足すときは `dsp_download/app.py` の `PRODUCTS` と `src/lib/dspProducts.ts` の両方に足す。
+  - 保存期間やバックアップの日数を変えたら、プライバシーポリシー（`src/components/Content/Privacy/privacy.md`）も直す。
+- **Lambda のテスト**: `lambda_functions/tests`（pytest と moto。AWS にはつながらない）。`pip install -r lambda_functions/tests/requirements.txt` のあと `pytest lambda_functions/tests`。CI は `lambda-tests.yml`。
 - **お問い合わせ**: フロント → API Gateway `/contact` → `contact_form` Lambda → レートリミット確認後、Zoho SMTP でメール送信。
 - **認証**: Cognito User Pool（管理者のみ、セルフサインアップ無効）。フロントは Amplify 経由でトークンを取得し `/admin/*` 呼び出しに付与。
 - **ページの URL**: `/?p=<親メニューの slug>/<slug>`（親が無ければ `/?p=<slug>`、slug が無ければ ID）。デフォルトのページだけは `?p=` を付けずトップ（`/`）で表示する（`App.tsx` の `urlFor`）。パスにしないのは GitHub Pages が直接開いたパスを 404 で返すため。ページは**最後の区切りだけ**で特定するので slug はサイト全体で一意（Lambda が 409 で弾く）で、親を組み替えても古いリンクは開き、正しい URL に書き換わる。規則は `src/lib/pagePath.ts` と `content_crud/app.py` の2か所で同じにしておくこと。

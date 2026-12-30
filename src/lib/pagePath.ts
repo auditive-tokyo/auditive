@@ -17,7 +17,12 @@ export const SLUG_MAX_LENGTH = 64;
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 // 静的メニュー。`?p=contact` のように URL にそのまま出るので slug には使わせない。
-export const STATIC_PAGES = new Set(["contact", "create"]);
+export const STATIC_PAGES = new Set([
+  "contact",
+  "create",
+  "download",
+  "privacy",
+]);
 const RESERVED_SLUGS = new Set([...STATIC_PAGES, "login"]);
 
 export const PAGE_PARAM = "p";

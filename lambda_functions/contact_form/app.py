@@ -52,12 +52,14 @@ def check_rate_limit(ip):
         return True  # テーブル未設定時はスキップ
     
     table = dynamodb.Table(table_name)
-    now = int(time.time())
-    ttl = now + RATE_LIMIT_WINDOW
+    # 時間の区切りをキーに入れる。TTL による削除は数日遅れることがあり、IP だけを
+    # キーにすると、消えるまで回数が戻らない
+    window = int(time.time()) // RATE_LIMIT_WINDOW
+    ttl = (window + 1) * RATE_LIMIT_WINDOW
     
     try:
         response = table.update_item(
-            Key={'ip': ip},
+            Key={'ip': f'contact#{ip}#{window}'},
             UpdateExpression='SET #count = if_not_exists(#count, :zero) + :inc, #ttl = :ttl',
             ExpressionAttributeNames={'#count': 'count', '#ttl': 'ttl'},
             ExpressionAttributeValues={':zero': 0, ':inc': 1, ':ttl': ttl},
@@ -73,16 +75,12 @@ def lambda_handler(event, context):
     global _request_origin
     _request_origin = _get_allowed_origin(event)
 
-    print("Received event:", json.dumps(event))
-
     # IPアドレス取得（API Gateway形式）
     ip = 'unknown'
     try:
         ip = event['requestContext']['identity']['sourceIp'] or 'unknown'
     except (KeyError, TypeError):
         pass
-
-    print(f"Client IP: {ip}")
 
     # レートリミットチェック
     if not check_rate_limit(ip):

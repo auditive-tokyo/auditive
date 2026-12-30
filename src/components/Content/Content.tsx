@@ -1,9 +1,11 @@
 import React, { Suspense, lazy } from "react";
 import Contact from "./Contact/Contact";
+import Download from "./Download/Download";
 import ParentPage from "./ParentPage/ParentPage";
 import LoadError from "../LoadError";
 import { PageIndex, parentMenuChildren } from "@/lib/pagePath";
 const CreateContent = lazy(() => import("./CreateContent/CreateContent"));
+const Privacy = lazy(() => import("./Privacy/Privacy"));
 const ShowContent = lazy(() => import("./ShowContent/ShowContent"));
 import { VALID_MENU_OPTIONS } from "../Menu/Menu";
 
@@ -46,6 +48,10 @@ const Content: React.FC<ContentProps> = ({
         return <Contact />;
       case "create":
         return <CreateContent />;
+      case "download":
+        return <Download />;
+      case "privacy":
+        return <Privacy />;
       default:
         return null;
     }
