@@ -106,9 +106,11 @@ test("news is confirmed only by the button", async ({ page }) => {
 test("form shows why it failed", async ({ page }) => {
   await mockDownloads(page, { "": { status: 429, json: { code: "rate_limited" } } });
   await openSite(page, 390, "/?p=download");
-  await page.getByLabel("Email", { exact: true }).fill("someone@example.com");
-  await page.getByRole("button", { name: "Get the download" }).click();
-  await expect(page.getByRole("alert")).toContainText("Too many requests");
+  // 製品を指定せずに開くと、全製品のフォームが並ぶ
+  const form = page.getByRole("form", { name: "Download BoomBaby" });
+  await form.getByLabel("Email", { exact: true }).fill("someone@example.com");
+  await form.getByRole("button", { name: "Get the download" }).click();
+  await expect(form.getByRole("alert")).toContainText("Too many requests");
 });
 
 test("privacy policy opens from the footer", async ({ page }) => {

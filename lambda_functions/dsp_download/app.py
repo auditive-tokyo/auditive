@@ -24,7 +24,7 @@ from botocore.config import Config
 from botocore.exceptions import ClientError
 
 # 扱う製品。S3 のフォルダの名前 → 表示名。画面側（src/lib/dspProducts.ts）と合わせる
-PRODUCTS = {'boombaby': 'BoomBaby'}
+PRODUCTS = {'boombaby': 'BoomBaby', 'dawcast': 'DawCast'}
 
 REGISTRATIONS_TABLE = os.environ['REGISTRATIONS_TABLE']
 RATE_LIMIT_TABLE = os.environ['RATE_LIMIT_TABLE']

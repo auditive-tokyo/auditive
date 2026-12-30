@@ -19,6 +19,14 @@ export const DSP_PRODUCTS: DspProduct[] = [
     testedOn: "macOS 15 and Ableton Live 12",
     feedbackUrl: "https://github.com/auditive-tokyo/BoomBaby/discussions/1",
   },
+  {
+    id: "dawcast",
+    name: "DawCast",
+    stage: "Beta",
+    requirements: "macOS 12.3 or later, Apple Silicon only",
+    testedOn: "macOS 15 and Ableton Live 12",
+    feedbackUrl: "https://github.com/auditive-tokyo/DawCast/discussions/1",
+  },
 ];
 
 export const findDspProduct = (id?: string): DspProduct | undefined =>
