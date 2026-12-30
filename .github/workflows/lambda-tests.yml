@@ -22,6 +22,7 @@ jobs:
           python-version: "3.13"
       # ハッシュ付きの固定。作り直すとき: uv pip compile --python-version 3.13 --universal --generate-hashes requirements.in -o requirements.txt
       - name: Install dependencies
-        run: pip install --only-binary :all: --require-hashes -r lambda_functions/tests/requirements.txt
+        run: |
+          pip install --only-binary :all: --require-hashes -r lambda_functions/tests/requirements.txt
       - name: Run tests
         run: pytest lambda_functions/tests

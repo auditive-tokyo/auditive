@@ -21,6 +21,7 @@ os.environ.update({
     'RATE_LIMIT_TABLE': 'rate-limit',
     'DOWNLOADS_BUCKET': 'downloads',
     'MAIL_FUNCTION': 'mail',
+    'ACCOUNT_ID': '123456789012',  # moto のアカウント
     'SENDER_EMAIL': 'sender@example.com',
     'RECEIVER_EMAIL': 'receiver@example.com',
     'APP_PASSWORD': 'app-password',

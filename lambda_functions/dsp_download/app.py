@@ -29,6 +29,7 @@ PRODUCTS = {'boombaby': 'BoomBaby'}
 REGISTRATIONS_TABLE = os.environ['REGISTRATIONS_TABLE']
 RATE_LIMIT_TABLE = os.environ['RATE_LIMIT_TABLE']
 DOWNLOADS_BUCKET = os.environ['DOWNLOADS_BUCKET']
+ACCOUNT_ID = os.environ['ACCOUNT_ID']  # バケットの持ち主を確かめる
 MAIL_FUNCTION = os.environ['MAIL_FUNCTION']
 
 DAY = 24 * 60 * 60
@@ -285,7 +286,9 @@ def _latest(product):
     """`<製品>/latest.json` を読む。まだ無い・中身がおかしいときは「準備中」にする。"""
     try:
         body = _s3.get_object(
-            Bucket=DOWNLOADS_BUCKET, Key=f'{product}/latest.json'
+            Bucket=DOWNLOADS_BUCKET,
+            Key=f'{product}/latest.json',
+            ExpectedBucketOwner=ACCOUNT_ID,
         )['Body'].read(MANIFEST_MAX_BYTES)
         manifest = json.loads(body)
         key = manifest['key']
@@ -340,7 +343,9 @@ def handle_link(body, _ip):
     email, product = _find_token(body, 'download')
     key = _latest(product)['key']
     try:
-        _s3.head_object(Bucket=DOWNLOADS_BUCKET, Key=key)
+        _s3.head_object(
+            Bucket=DOWNLOADS_BUCKET, Key=key, ExpectedBucketOwner=ACCOUNT_ID
+        )
     except ClientError:
         print(f'File in latest.json for {product} is not available')
         raise ApiError(*UNAVAILABLE) from None

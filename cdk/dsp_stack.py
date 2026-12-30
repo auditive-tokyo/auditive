@@ -106,6 +106,7 @@ class DspStack(Stack):
                 "RATE_LIMIT_TABLE": rate_limit.table_name,
                 "DOWNLOADS_BUCKET": self.bucket.bucket_name,
                 "MAIL_FUNCTION": mail_fn.function_name,
+                "ACCOUNT_ID": self.account,
             },
         )
         registrations.grant(
